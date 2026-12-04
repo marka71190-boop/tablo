@@ -241,6 +241,7 @@ button{font:inherit;cursor:pointer}
 .win-ph .ava img{width:100%;height:100%;object-fit:cover;object-position:center top}
 .win-ph svg.sil{position:absolute;left:0;bottom:0;width:100%;height:90%}
 .win-r{position:absolute;left:860px;right:80px;top:110px}
+.win.nph .win-r{left:160px;right:160px;top:200px}
 .win-cup{white-space:nowrap;overflow:hidden;font:500 30px Oswald;color:#d8c99c;letter-spacing:6px;text-transform:uppercase}
 .win-t{font:700 96px/1 Oswald;color:var(--g);letter-spacing:5px;text-transform:uppercase;margin-top:10px;text-shadow:0 0 40px rgba(201,161,74,.45)}
 .win-n{display:flex;align-items:center;gap:22px;font:700 104px/1.05 Oswald;color:#fff;text-transform:uppercase;margin-top:26px;white-space:nowrap}
@@ -542,6 +543,7 @@ body.compact #cmp{display:grid;position:fixed;inset:0;grid-template-rows:auto au
 .c-turn{display:grid;grid-template-columns:1fr auto;gap:6px}
 .c-turn .who{display:flex;align-items:center;justify-content:center;gap:8px;background:#c9a14a;color:#14110a;border-radius:12px;padding:10px;font:600 20px Oswald;text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .c-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:8px;min-height:0}
+.c-grid[data-m^=s]{grid-template-rows:2fr 1fr}
 .c-grid .ab{min-height:0;height:100%;font-size:21px;border-radius:14px}
 .c-grid .ab small{font-size:14px}
 .c-dlg{display:none;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);place-items:center;padding:20px}
@@ -601,7 +603,7 @@ body.compact #cmp{display:grid;position:fixed;inset:0;grid-template-rows:auto au
     <button data-game="long">Длинная свободная пирамида<small>каждый шар — очко, штраф — очко сопернику</small></button>
     <label><span id="lRace2">Матч до (побед)</span><input id="fRace2" type="number" min="1" max="999"></label>
   </div>
-  <div class="bar2" style="margin-top:-4px"><label class="chk" id="wFirstKind" style="font-size:16px">Первая пирамида:<select id="fFirstKind" style="background:#070b16;border:1px solid #26314f;color:#fff;border-radius:8px;padding:6px"><option value="full">полная</option><option value="cut">неполная</option></select></label><label class="chk" style="font-size:16px"><input type="checkbox" id="fPairs"> <b>Парная игра (2 на 2)</b> — игроки пары бьют строго по очереди</label></div>
+  <div class="bar2" style="margin-top:-4px"><label class="chk" id="wFirstKind" style="font-size:16px">Первая пирамида:<select id="fFirstKind" style="background:#070b16;border:1px solid #26314f;color:#fff;border-radius:8px;padding:6px"><option value="full">полная</option><option value="cut">неполная</option></select></label><label class="chk" style="font-size:16px"><input type="checkbox" id="fPairs"> <b>Парная игра (2 на 2)</b> — игроки пары бьют строго по очереди</label><label class="chk" style="font-size:16px"><input type="checkbox" data-cfg="simple" id="fSimple"> <b>Только счёт</b> — без статистики ударов</label><label class="chk" style="font-size:16px"><input type="checkbox" id="fPhotosQ"> <b>Фото игроков на табло</b></label></div>
 
   <div class="pv" id="pv"></div>
 
@@ -821,7 +823,8 @@ body.compact #cmp{display:grid;position:fixed;inset:0;grid-template-rows:auto au
     <div id="cfgStats"></div>
     <div class="sub2">Элементы</div>
     <div class="chks">
-      <label class="chk"><input type="checkbox" data-cfg="photos"> Фото в плашке</label>
+      <label class="chk"><input type="checkbox" data-cfg="photos"> Фото в плашке счёта</label>
+      <label class="chk"><input type="checkbox" data-cfg="bodies"> Фото в полный рост (VS, статистика, победитель)</label>
       <label class="chk"><input type="checkbox" data-cfg="flags"> Флаги</label>
       <label class="chk"><input type="checkbox" data-cfg="title"> Название турнира</label>
       <label class="chk"><input type="checkbox" data-cfg="timer"> Таймер удара</label>
@@ -846,7 +849,7 @@ const counters=p=>Object.fromEntries(CNT.map(k=>[k,p[k]||0]));
 const STAT_ON0=['brk','best','attacks','foreign','own','luck','err','saf','safFail','fouls','time'];
 const STAT_ALL=['brk','best','attacks','foreign','own','luck','made','pct','err','saf','safFail','fouls','time','misses','shots','frames','fpts'];
 const DEFCFG=()=>({v:2,stats:STAT_ALL.map(id=>({id,on:STAT_ON0.includes(id),label:''})).sort((a,b)=>(STAT_ON0.indexOf(a.id)+1||99)-(STAT_ON0.indexOf(b.id)+1||99)),
-  photos:true,flags:true,title:true,timer:true,mclock:true,balls:true,acc:'#c9a14a',logo:'',sponsors:[],spInt:8,spBug:true,
+  photos:true,bodies:true,simple:false,flags:true,title:true,timer:true,mclock:true,balls:true,acc:'#c9a14a',logo:'',sponsors:[],spInt:8,spBug:true,
   tkOn:false,tk:'',tkLabel:'Новости',tkSpeed:110,people:[],ltDur:6,
   pTitle:'Перерыв',pSub:'Продолжение через',pEnd:'Скоро продолжим',pBg:'',pBgKind:'',pScore:true,pSpons:true,
   winTitle:'Победитель матча',wt2:true,autoWin:false,aw2:true,fhist:true,brFrom:0,brSide:'all',brPage:0,sidePos:'tl',spLight:true,slides:[],slRot:false,slInt:12});
@@ -1015,9 +1018,10 @@ function applyEv(X,e){
         else { o.balls++; const bt=e.bt??X.ballsTo; if(bt>0&&o.balls>=bt){ o.frames++; endFrameS(X,1-i,e.mt||0); } }
       } }
   }
-  else if(t==='frame+'){ p.frames++; if(!long) endFrameS(X,i,e.mt||0); }
+  else if(t==='frame+'){ if(e.s&&long&&X.turn!==i){X.turn=i;X.series=0;recvTurn(X,i)} p.frames++; if(!long) endFrameS(X,i,e.mt||0); }
   else if(t==='frame-'){ if(p.frames>0){ p.frames--; for(let k=X.frameLog.length-1;k>=0;k--) if(X.frameLog[k].w===i){X.frameLog.splice(k,1);break} } X.series=0; }
-  else if(t==='ball+') p.balls++;
+  else if(t==='ball+'){ p.balls++;
+    if(e.s){ if(X.turn!==i){X.turn=i;X.series=0;recvTurn(X,i)} const bt=e.bt??X.ballsTo; if(bt>0&&p.balls>=bt){ p.frames++; endFrameS(X,i,e.mt||0); } } } /* «только счёт»: шар забил этот игрок, на 8-м шаре — партия */
   else if(t==='ball-') p.balls=Math.max(0,p.balls-1);
   else if(t==='ext') p.extUsed++;
   else if(t==='turn'){ if(X.turn!==i) recvTurn(X,i); X.turn=i; X.series=0; }
@@ -1044,6 +1048,7 @@ function ev(t,i,pre){
   snap(); mStart();
   const e={t,i,mt:mel()}; if(t==='rack') e.k=pre==='cut'?'cut':'full'; if(typeof pre!=='function') pre=null; if(pre) pre(); if(SHOTS.includes(t)){ e.pr=elapsed(); e.bt=S.ballsTo; if(S.foulBall) e.fb=1; }
   if(S.game==='long') e.lg=1;
+  if(S.cfg.simple&&(t==='ball+'||(t==='frame+'&&S.game==='long'))){ e.s=1; e.bt=S.ballsTo; }
   const fl0=S.frameLog.length;
   S.log.push(e); applyEv(S,e);
   if(isLong()&&t!=='rack'&&winner()<0&&(S.onT??16)<=2&&(SHOTS.includes(t))){ // 14-й шар забит: остались последний шар и биток
@@ -1051,7 +1056,7 @@ function ev(t,i,pre){
     else setTimeout(()=>openRackDlg(true),50);
   }
   if(t==='rack'&&S.frameLog.length>fl0) S.fhPop={shown:Date.now(),dur:Math.max(2,S.cfg.fhDur||8)*1000}; // счёт стойки — ненадолго
-  if(SHOTS.includes(t)||t==='frame+'||t==='frame-'||t==='turn'||t==='rack') clockRestart();
+  if(SHOTS.includes(t)||t==='frame+'||t==='frame-'||t==='turn'||t==='rack'||e.s) clockRestart();
   save();
 }
 const act=(i,t)=>ev(t,i);
@@ -1197,6 +1202,7 @@ const mBody=(p,i)=>curM(i)&&isPair()&&p.name2?(p.body2||''):p.body;
 function fullHTML(p,side){
   if(isPair()) p=Object.assign({},p,{photo:mPhoto(p,side==='a'?0:1),body:mBody(p,side==='a'?0:1)});
   const f=S.cfg.flags?flag(p.country,'flag fbig'):'';
+  if(!S.cfg.bodies) return f;
   if(p.body) return `<img class="body" src="${esc(p.body)}" alt="">${f}`;
   if(p.photo) return `<div class="ava"><img src="${esc(p.photo)}" alt=""></div>${f}`;
   return SILB+f;
@@ -1270,7 +1276,7 @@ function picHTML(p,side){
 function nameHTML(i){
   const p=S.players[i], w=winner(), turn=S.turn===i&&w<0;
   let sub='';
-  if(w===i) sub='<em class="w">Победа</em>'; else if(turn&&!S.fs.brk) sub='<em class="br">разбой</em>'; else if(turn&&S.series>1) sub=`<em>серия ${S.series}</em>`;
+  if(w===i) sub='<em class="w">Победа</em>'; else if(S.cfg.simple){} else if(turn&&!S.fs.brk) sub='<em class="br">разбой</em>'; else if(turn&&S.series>1) sub=`<em>серия ${S.series}</em>`;
   let ex='';
   if(S.cfg.timer&&S.shot.mode==='down'&&S.shot.extN>0&&w<0) ex=`<span class="ex">${Array.from({length:S.shot.extN},(_,k)=>`<b class="${k<p.extUsed?'u':''}">+${S.shot.ext}</b>`).join('')}</span>`;
   return `<span class="t ${isPair()?'fitt':'fitx'}">${teamHTML(i)}</span>${turn?'<i class="dot"></i>':''}${sub}<span class="sp"></span>${ex}`;
@@ -1314,16 +1320,17 @@ function winnerHTML(){
   const C=S.cfg, w=winner();
   if(w<0) return {ph:'',r:`<div class="win-t rv" style="--d:.3s">Матч ещё идёт</div><div class="win-m rv" style="--d:.45s">Экран заполнится после последней партии</div>`};
   const P=S.players[w], O=S.players[1-w], W=null; // только статистика этого матча
-  const ph=P.body?`<img class="body" src="${esc(P.body)}" alt="">`:P.photo?`<div class="ava"><img src="${esc(P.photo)}" alt=""></div>`:SILB;
+  const ph=!C.bodies?'':P.body?`<img class="body" src="${esc(P.body)}" alt="">`:P.photo?`<div class="ava"><img src="${esc(P.photo)}" alt=""></div>`:SILB;
   const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—', avg=(t,n)=>n?Math.round(t/n/1000)+' сек':'—';
   let tiles=W?[[`${W.w} из ${W.m}`,'Побед в турнире'],[`${W.fw}:${W.fl}`,isLong()?'Очки':'Партии'],[W.made,'Забито шаров'],[W.best,'Лучшая серия'],[pct(W.pot,W.att),'Реализация'],[avg(W.time,W.shots),'Ср. время подготовки']]
     :[[`${P.frames}:${O.frames}`,isLong()?'Счёт':'Партии'],[made(P),'Забито шаров'],[P.best,'Лучшая серия'],[pct(P.foreign+P.own,P.attacks),'Реализация'],[P.breaks?`${P.breaksOk}/${P.breaks}`:'—','Начальный удар'],[avg(P.time,P.shots),'Ср. время подготовки']];
   if(P.safeties) tiles.splice(5,0,[`${P.safeties-(P.safFail||0)}/${P.safeties}`,'Удачных отыгрышей']); tiles.length=Math.min(tiles.length,6);
+  if(C.simple) tiles=[[`${P.frames}:${O.frames}`,isLong()?'Счёт':'Партии'],[fmtH(mel()),'Время матча']]; /* только счёт — без статистики */
   const r=`<div class="win-cup rv fitt" style="--d:.3s">${esc(S.title)}${S.subtitle?' · '+esc(S.subtitle):''}</div>
     <div class="win-t rv" style="--d:.45s">${esc(winTitle())}</div>
     <div class="win-n rv" style="--d:.65s">${C.flags?flag(P.country):''}<span class="fitx">${esc(teamName(P))}</span></div>
     <div class="win-m rv" style="--d:.8s">Счёт <b>${P.frames}:${O.frames}</b> · ${isPair()?'соперники':'соперник'}: ${esc(teamName(O))}</div>
-    <div class="win-sub rv" style="--d:.95s">${W?`Статистика за турнир · матчей: ${W.m}`:'Статистика матча'}</div>
+    <div class="win-sub rv" style="--d:.95s">${W?`Статистика за турнир · матчей: ${W.m}`:C.simple?'Итог матча':'Статистика матча'}</div>
     <div class="win-g">${tiles.map(([v,l],k)=>`<div class="wt rv" style="--d:${(1.05+k*.12).toFixed(2)}s"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
   return {ph,r};
 }
@@ -1575,7 +1582,7 @@ function updateStage(c,first){
   setK(c,'fh',C.fhist?fhHTML(c):''); fhVis(c);
   setK(c,'pBg',breakBg()); setK(c,'pC',breakHTML());
   setK(c,'pSp',C.pSpons?sp.map((u,i)=>`<div class="sptile" data-spt="${i}" style="--d:${(1+i*.15).toFixed(2)}s"><img src="${esc(u)}" alt=""></div>`).join(''):'');
-  const wn=winnerHTML(); setK(c,'wPh',wn.ph); setK(c,'wR',wn.r);
+  const wn=winnerHTML(); setK(c,'wPh',wn.ph); setK(c,'wR',wn.r); c.querySelector('.win').classList.toggle('nph',!wn.ph&&winner()>=0);
   const lg=C.logo?`<img src="${esc(C.logo)}" alt="">`:'';
   setK(c,'brHd',`<div class="hd shine"><span class="lg">${lg}</span><span class="tt fitt">${esc((BR&&BR.title)||S.title)}</span><span class="lg">${lg}</span></div>`);
   setK(c,'brW',bracketHTML());
@@ -1585,6 +1592,7 @@ function updateStage(c,first){
   setK(c,'slC',slidesHTML()); fillQR(c);
   setK(c,'chC',chartCard());
   let scr=(S.screen==='spons'&&!sp.length)||(S.screen==='slides'&&!(C.slides||[]).length)?'hidden':S.screen;
+  if(C.simple&&['frame','match','chart'].includes(scr)) scr='bug'; /* только счёт: экранов статистики нет */
   if(VIEW==='side') scr=S.screen==='hidden'?'hidden':'side'; // отдельная ссылка для бокового ракурса: всегда мини-счёт
   const tkOn=!!(C.tkOn&&['bug','break','bracket'].includes(scr));
   st.classList.toggle('tk',tkOn); updTicker(c,tkOn);
@@ -1648,12 +1656,20 @@ function fit(container){
 
 /* ---- panel ---- */
 const $=id=>document.getElementById(id);
+function simpleBtns(i,p,extBtn){ /* режим «только счёт»: без отметок ударов */
+  return `<div class="btns simple">${isLong()
+    ?`<button class="ab pot" style="grid-column:span 2" data-f="1" data-i="${i}">Очко +1</button><button class="ab miss" data-f="-1" data-i="${i}">Очко −1</button>
+      <button class="ab frame" style="grid-column:auto" data-rack="${i}" data-rk="full">Новая пирамида: полная</button><button class="ab frame" style="grid-column:auto" data-rack="${i}" data-rk="cut">Новая пирамида: неполная</button><span></span>`
+    :`<button class="ab pot" style="grid-column:span 2" data-b="1" data-i="${i}">Шар +1<small>на ${S.ballsTo||8}-м шаре — партия</small></button><button class="ab miss" data-b="-1" data-i="${i}">Шар −1</button>
+      <button class="ab frame" style="grid-column:span 2" data-f="1" data-i="${i}">+ Партия</button><button class="ab miss" data-f="-1" data-i="${i}">Партия −1</button>`}
+    ${extBtn}</div>`;
+}
 function panelCol(i){
   const p=S.players[i], c=i?'b':'a', left=S.shot.extN-p.extUsed;
   const extBtn=S.shot.mode==='down'&&S.shot.extN>0?`<button class="ab ext" data-ext="${i}" ${left>0?'':'disabled'}>Продление +${S.shot.ext}<small>осталось ${Math.max(0,left)} из ${S.shot.extN}</small></button>`:'<span></span>';
   return `<div class="card2 pcol ${c} ${S.turn===i?'on':''}">
-    <h2><span>${esc(teamName(p))}${isPair()&&p.name2?`<small style="display:block;font:500 14px 'Roboto Condensed';color:#c9a14a;text-transform:none">бьёт: ${esc(curM(i)?p.name2:p.name)}</small>`:''}</span><span class="fbig2">${p.frames}<small>${isLong()?` из ${S.raceTo} · на столе ${S.onT??16} ш.`:` партии · ${p.balls} ш.`}</small></span></h2>
-    <div class="btns">
+    <h2><span>${esc(teamName(p))}${isPair()&&p.name2?`<small style="display:block;font:500 14px 'Roboto Condensed';color:#c9a14a;text-transform:none">бьёт: ${esc(curM(i)?p.name2:p.name)}</small>`:''}</span><span class="fbig2">${p.frames}<small>${isLong()?` из ${S.raceTo}${S.cfg.simple?'':` · на столе ${S.onT??16} ш.`}`:` партии · ${p.balls} ш.`}</small></span></h2>
+    ${S.cfg.simple?simpleBtns(i,p,extBtn):`<div class="btns">
       <button class="ab pot" data-a="foreign" data-i="${i}">Чужого<small>прицельный</small></button>
       <button class="ab own" data-a="own" data-i="${i}">Своего<small>свояк</small></button>
       <button class="ab luck" data-a="luck" data-i="${i}">Случайный<small>не по заказу</small></button>
@@ -1675,7 +1691,7 @@ function panelCol(i){
       <span>Отыгр. <b>${p.safeties}</b>${p.safeties?` (неуд. <b>${p.safFail||0}</b>)`:''}</span>
       <span>Штраф <b>${p.fouls}</b></span>
       <span>Удар <b>${avgS(p)==null?'—':Math.round(avgS(p))+' с'}</b></span>${isLong()?`<span>Штрафных получено <b>${p.fpts||0}</b></span>`:''}
-    </div>
+    </div>`}
   </div>`;
 }
 function renderCfg(force){
@@ -1700,7 +1716,7 @@ function syncFields(force){
   set('fShotMode',S.shot.mode); set('fLimit',S.shot.limit); set('fExt',S.shot.ext); set('fExtN',S.shot.extN); set('fSpInt',S.cfg.spInt);
   set('fNameA',S.players[0].name); set('fNameB',S.players[1].name);
   set('fFirstKind',S.firstKind||'full'); $('wFirstKind').style.display=isLong()?'':'none';
-  set('fNameA2',S.players[0].name2); set('fNameB2',S.players[1].name2); $('fPairs').checked=isPair();
+  set('fNameA2',S.players[0].name2); set('fNameB2',S.players[1].name2); $('fPairs').checked=isPair(); $('fPhotosQ').checked=!!(S.cfg.photos||S.cfg.bodies);
   document.querySelectorAll('.pairf').forEach(e=>e.style.display=isPair()?'':'none');
   ['thA2','thB2'].forEach((id,i)=>$(id).style.backgroundImage=S.players[i].photo2?`url('${S.players[i].photo2}')`:'');
   set('fPDur',Math.round(S.pdur/6000)/10); set('fPTitle',S.cfg.pTitle); set('fPSub',S.cfg.pSub); set('fPEnd',S.cfg.pEnd);
@@ -1748,7 +1764,7 @@ function renderAll(external){
   $('pcols').innerHTML=panelCol(0)+panelCol(1);
   $('turnA').textContent='▶ '+teamName(S.players[0]); $('turnB').textContent=teamName(S.players[1])+' ◀';
   $('turnA').classList.toggle('act',S.turn===0); $('turnB').classList.toggle('act',S.turn===1);
-  document.querySelectorAll('#scrSeg button').forEach(b=>b.classList.toggle('act',b.dataset.v===S.screen));
+  document.querySelectorAll('#scrSeg button').forEach(b=>{ b.classList.toggle('act',b.dataset.v===S.screen); b.style.display=S.cfg.simple&&['frame','match','chart'].includes(b.dataset.v)?'none':''; });
   document.querySelectorAll('#bgSeg button').forEach(b=>b.classList.toggle('act',b.dataset.v===S.bg));
   $('pauseBtn').textContent=S.clock.running?'⏸':'▶';
   $('mPause').textContent=S.mclock.running?'⏸':'▶';
@@ -1938,6 +1954,7 @@ bind('fSpInt',v=>S.cfg.spInt=Math.max(3,parseInt(v)||8));
 bind('fNameA',v=>{S.players[0].name=v;S.players[0].playerId=null}); bind('fNameB',v=>{S.players[1].name=v;S.players[1].playerId=null});
 bind('fNameA2',v=>{S.players[0].name2=v;S.players[0].playerId2=null}); bind('fNameB2',v=>{S.players[1].name2=v;S.players[1].playerId2=null});
 $('fFirstKind').onchange=e=>{ snap(); S.firstKind=e.target.value; replay(S); save(); };
+$('fPhotosQ').onchange=e=>{ S.cfg.photos=S.cfg.bodies=e.target.checked; save(); renderCfg(true); toast(e.target.checked?'Фото игроков показываются на табло':'Фото игроков скрыты — на табло только флаги'); };
 $('fPairs').onchange=e=>{ snap(); S.pairs=e.target.checked; replay(S); save(); toast(S.pairs?'Парная игра: впишите партнёров в «Настройках матча»':'Одиночная игра'); };
 ['pickA2','pickB2'].forEach((id,i)=>$(id).addEventListener('change',e=>{
   const pl=PLAYERS.find(p=>p.id===e.target.value); if(!pl) return;
@@ -2121,16 +2138,22 @@ function openRackDlg(auto){ if(isOverlay()) return;
   $('rkSub').textContent='Продолжает: '+teamName(S.players[S.turn])+(S.series>0?` · серия ${S.series} продолжается`:'');
   $('cRackDlg').style.display='grid'; try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(_){} }
 document.querySelectorAll('[data-crk]').forEach(b=>b.onclick=()=>{ $('cRackDlg').style.display='none'; if(b.dataset.crk==='x') return; ev('rack',S.turn,b.dataset.crk); toast(pyrName(S.rack,S.rk)+(S.rk==='cut'?': продолжает серию ':': разбивает ')+S.players[S.turn].name); });
+const CGRID0=$('cGrid').innerHTML;
 function renderCompact(){
   if(!document.body.classList.contains('compact')) return;
+  const sg=S.cfg.simple?'s'+(isLong()?'l':'c'):'';
+  if($('cGrid').dataset.m!==sg){ $('cGrid').dataset.m=sg; const sn=i=>esc(surn(S.players[i].name)), k=isLong()?'f':'b', u=isLong()?'Очко':'Шар';
+    $('cGrid').innerHTML=sg?[0,1].map(i=>`<button class="ab pot" data-${k}="1" data-i="${i}">${u} +1<small data-sn="${i}">${sn(i)}</small></button>`).join('')+[0,1].map(i=>`<button class="ab miss" data-${k}="-1" data-i="${i}">${u} −1<small data-sn="${i}">${sn(i)}</small></button>`).join(''):CGRID0; }
+  if(sg) $('cGrid').querySelectorAll('[data-sn]').forEach(e=>e.textContent=surn(S.players[+e.dataset.sn].name));
   const cp=(i)=>{ const p=S.players[i]; const el=$(i?'cpB':'cpA'); el.classList.toggle('on',S.turn===i);
     el.innerHTML=`<div class="n">${esc(teamName(p))}</div><div class="f">${p.frames}<small>${isLong()?'из '+S.raceTo:p.balls+' ш.'}</small></div>`; };
   cp(0); cp(1);
-  const t=S.players[S.turn]; $('cWho').innerHTML=`▶ ${esc(isPair()&&t.name2?(curM(S.turn)?t.name2:t.name):t.name)}${S.series>1?` · серия ${S.series}`:''}${isLong()?` · на столе ${S.onT??16}`:''}`;
+  const t=S.players[S.turn]; $('cWho').innerHTML=`▶ ${esc(isPair()&&t.name2?(curM(S.turn)?t.name2:t.name):t.name)}${S.series>1?` · серия ${S.series}`:''}${isLong()&&!S.cfg.simple?` · на столе ${S.onT??16}`:''}`;
   const left=S.shot.extN-t.extUsed; const ce=$('cExt'); ce.textContent=`+${S.shot.ext} (${Math.max(0,left)})`; ce.disabled=S.shot.mode!=='down'||left<=0;
   $('cPause').textContent=S.clock.running?'⏸ Таймер':'▶ Таймер';
+  $('cScr').querySelectorAll('option').forEach(o=>o.hidden=!!(S.cfg.simple&&['frame','match','chart'].includes(o.value)));
   $('cScr').value=S.screen;
-  $('cGrid').querySelector('[data-ca=foul] small').textContent=isLong()?'+1 очко сопернику':(S.foulBall?'+1 шар сопернику':'ход сопернику');
+  if(!sg) $('cGrid').querySelector('[data-ca=foul] small').textContent=isLong()?'+1 очко сопернику':(S.foulBall?'+1 шар сопернику':'ход сопернику');
   if(!cfArm) $('cFrame').textContent=isLong()?'Разбой':'+ Партия';
 }
 S=norm({});
