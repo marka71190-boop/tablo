@@ -701,6 +701,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/login') return serveFile(res, 'login.html');
     if ((mm = /^\/o\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html');
     if ((mm = /^\/k\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html'); // экран комментатора (только просмотр)
+    if ((mm = /^\/s\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html'); // звук на колонку (только просмотр)
     if ((mm = /^\/v\/([\w-]+)$/.exec(p))) return serveFile(res, 'vote.html');    // голосование зрителей с телефона
     if ((mm = /^\/t\/([\w-]+)$/.exec(p))) {
       if (!authed(req)) return send(res, 302, '', 'text/plain', { Location: '/login?next=' + encodeURIComponent(p) });
@@ -734,7 +735,7 @@ server.on('upgrade', (req, socket, head) => {
   if (!tableById(id)) return socket.destroy();
   wss.handleUpgrade(req, socket, head, ws => {
     ws.table = id; ws.canWrite = canTable(req, id); ws.alive = true;
-    ws.role = ['o', 'side', 'k', 't', 'v'].includes(url.searchParams.get('role')) ? url.searchParams.get('role') : 'o';
+    ws.role = ['o', 'side', 'k', 't', 'v', 's'].includes(url.searchParams.get('role')) ? url.searchParams.get('role') : 'o';
     clients.add(ws);
     ws.send(JSON.stringify(snapshot(id)));
     presence(id);
@@ -754,7 +755,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 // сколько экранов этого стола сейчас подключено: табло в OBS, мини-счёт, комментатор, пульты
 function presence(id) {
-  const n = { o: 0, side: 0, k: 0, t: 0, v: 0 };
+  const n = { o: 0, side: 0, k: 0, t: 0, v: 0, s: 0 };
   for (const c of clients) if (c.table === id && c.readyState === 1) n[c.role]++;
   const msg = JSON.stringify({ type: 'presence', n });
   for (const c of clients) if (c.table === id && c.role === 't' && c.readyState === 1) c.send(msg);
