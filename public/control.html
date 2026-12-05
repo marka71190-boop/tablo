@@ -51,6 +51,7 @@ button{font:inherit;cursor:pointer}
 .bh .fn{text-align:right;padding-right:16px;white-space:nowrap;overflow:hidden;min-width:0;font:500 17px Oswald;letter-spacing:2px;text-transform:uppercase;opacity:.85}
 .g{display:grid;grid-template-columns:120px 1fr 78px 190px 78px 1fr 120px;grid-template-rows:62px 46px}
 .g.one{grid-template-rows:62px}.g.one .r2{display:none}
+.g.nt .shot{display:none}.g.nt .mc{grid-row:1/3}.g.nt.one .mc{grid-row:1} /* без таймера удара время матча на всю высоту */
 .g>.r2{border-top:1px solid rgba(201,161,74,.25)}
 .c1{grid-column:1}.c2{grid-column:2}.c3{grid-column:3}.c4{grid-column:4}.c5{grid-column:5}.c6{grid-column:6}.c7{grid-column:7}
 .r1{grid-row:1}.r2{grid-row:2}.rr{grid-row:1/3}.g.one .rr{grid-row:1}
@@ -544,6 +545,15 @@ body.compact #cmp{display:grid;position:fixed;inset:0;grid-template-rows:auto au
 .c-turn .who{display:flex;align-items:center;justify-content:center;gap:8px;background:#c9a14a;color:#14110a;border-radius:12px;padding:10px;font:600 20px Oswald;text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .c-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:8px;min-height:0}
 .c-grid[data-m^=s]{grid-template-rows:2fr 1fr}
+/* «только счёт»: на пульте нет таймера удара и выбора хода — только время матча */
+body.simple .turn .tbtn,body.simple #cLbl,body.simple #cClock,body.simple .clockbox .row2:nth-child(3),body.simple #sndOn{display:none}
+body.simple label:has(#sndOn){display:none}
+body.simple .c-turn,body.simple #cExt,body.simple #cClk2,body.simple #cPause,body.simple .thint{display:none}
+body.simple.compact #cmp{grid-template-rows:auto auto auto 1fr auto}
+body.simple .c-bot{grid-template-columns:1fr 1fr}
+body.simple .pcol.on{border-color:#1d2742;box-shadow:none}
+body.simple .c-p.on{border-color:#1d2742;background:#0e1527}
+body.simple #cMcl{font:600 30px Oswald;color:#fff}
 .c-grid .ab{min-height:0;height:100%;font-size:21px;border-radius:14px}
 .c-grid .ab small{font-size:14px}
 .c-dlg{display:none;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);place-items:center;padding:20px}
@@ -652,7 +662,7 @@ body.compact #cmp{display:grid;position:fixed;inset:0;grid-template-rows:auto au
       </div>
       <button class="tbtn" id="turnB"></button>
     </div>
-    <div style="font-size:13px;color:#8590aa;text-align:center;margin-top:8px">Ход у подсвеченного игрока · таймер удара перезапускается после каждого удара · первый удар партии считается начальным</div>
+    <div class="thint" style="font-size:13px;color:#8590aa;text-align:center;margin-top:8px">Ход у подсвеченного игрока · таймер удара перезапускается после каждого удара · первый удар партии считается начальным</div>
   </div>
 
   <div class="grid2" style="margin-top:12px" id="pcols"></div>
@@ -796,7 +806,7 @@ body.compact #cmp{display:grid;position:fixed;inset:0;grid-template-rows:auto au
       <label class="chk"><input type="checkbox" data-cfg="autoWin"> Показывать экран победителя сразу после последней партии</label>
       <label class="chk"><input type="checkbox" data-cfg="fhist"> История партий над плашкой (счёт шаров по партиям)</label>
     </div>
-    <div class="fields" style="max-width:520px"><label>Длинная пирамида: показывать счёт стойки после «Разбоя», сек<input id="fFhDur" type="number" min="2" max="120"></label></div>
+    <div class="fields" style="max-width:520px"><label>Счёт партий / пирамид над плашкой после окончания партии, сек<input id="fFhDur" type="number" min="2" max="120"></label></div>
     <div>
     </div>
     <div class="hint">На экране победителя — статистика этого матча.</div>
@@ -1055,7 +1065,7 @@ function ev(t,i,pre){
     if((S.onT??16)<=1){ /* вместе с 14-м упал и 15-й */ S.log.push({t:'rack',i:S.turn,mt:mel(),k:'full',lg:1}); applyEv(S,S.log[S.log.length-1]); S.fhPop={shown:Date.now(),dur:Math.max(2,S.cfg.fhDur||8)*1000}; toast('Забиты оба последних шара — ставится полная пирамида'); }
     else setTimeout(()=>openRackDlg(true),50);
   }
-  if(t==='rack'&&S.frameLog.length>fl0) S.fhPop={shown:Date.now(),dur:Math.max(2,S.cfg.fhDur||8)*1000}; // счёт стойки — ненадолго
+  if(S.frameLog.length>fl0) S.fhPop={shown:Date.now(),dur:Math.max(2,S.cfg.fhDur||8)*1000}; // счёт стойки — ненадолго
   if(SHOTS.includes(t)||t==='frame+'||t==='frame-'||t==='turn'||t==='rack'||e.s) clockRestart();
   save();
 }
@@ -1195,7 +1205,7 @@ const isPair=()=>!!S.pairs;
 const curM=i=>isPair()?(S.sub&&S.sub[i])||0:0;                                  // кто из пары сейчас бьёт
 function teamName(p,full){ if(!isPair()||!p.name2) return p.name; return full?`${p.name} / ${p.name2}`:`${surn(p.name)} / ${surn(p.name2)}`; }
 function teamHTML(i){ const p=S.players[i]; if(!isPair()||!p.name2) return esc(p.name);
-  const c=curM(i), on=S.turn===i&&winner()<0; // у пары, которая у стола: бьющий ярко, партнёр приглушён
+  const c=curM(i), on=S.turn===i&&winner()<0&&!S.cfg.simple; // у пары, которая у стола: бьющий ярко, партнёр приглушён
   return [surn(p.name),surn(p.name2)].map((n,k)=>`<span class="${on?(k===c?'pc':'po'):''}">${esc(n)}</span>`).join(`<span class="${on?'po':''}"> / </span>`); }
 const mPhoto=(p,i)=>curM(i)&&isPair()&&p.name2?p.photo2:p.photo;
 const mBody=(p,i)=>curM(i)&&isPair()&&p.name2?(p.body2||''):p.body;
@@ -1273,13 +1283,14 @@ function picHTML(p,side){
   if(p.photo) return `<img src="${esc(p.photo)}" alt="">${f?flag(p.country,'flag fb'):''}`;
   return (f?flag(p.country,'flag flagbg'):'')+SIL;
 }
+const tOn=()=>!!(S.cfg.timer&&!S.cfg.simple); /* «только счёт»: без таймера удара */
 function nameHTML(i){
   const p=S.players[i], w=winner(), turn=S.turn===i&&w<0;
   let sub='';
   if(w===i) sub='<em class="w">Победа</em>'; else if(S.cfg.simple){} else if(turn&&!S.fs.brk) sub='<em class="br">разбой</em>'; else if(turn&&S.series>1) sub=`<em>серия ${S.series}</em>`;
   let ex='';
-  if(S.cfg.timer&&S.shot.mode==='down'&&S.shot.extN>0&&w<0) ex=`<span class="ex">${Array.from({length:S.shot.extN},(_,k)=>`<b class="${k<p.extUsed?'u':''}">+${S.shot.ext}</b>`).join('')}</span>`;
-  return `<span class="t ${isPair()?'fitt':'fitx'}">${teamHTML(i)}</span>${turn?'<i class="dot"></i>':''}${sub}<span class="sp"></span>${ex}`;
+  if(tOn()&&S.shot.mode==='down'&&S.shot.extN>0&&w<0) ex=`<span class="ex">${Array.from({length:S.shot.extN},(_,k)=>`<b class="${k<p.extUsed?'u':''}">+${S.shot.ext}</b>`).join('')}</span>`;
+  return `<span class="t ${isPair()?'fitt':'fitx'}">${teamHTML(i)}</span>${turn&&!S.cfg.simple?'<i class="dot"></i>':''}${sub}<span class="sp"></span>${ex}`;
 }
 function ballsHTML(c,i){
   if(isLong()) return ''; // длинная пирамида: шары на столе на плашке не показываем (они есть на пульте и у комментатора)
@@ -1290,7 +1301,7 @@ function ballsHTML(c,i){
 /* ---- история партий над плашкой ---- */
 // длинная пирамида: счёт стойки показывается после «Разбоя» на несколько секунд и уезжает вниз
 function fhVis(r){ const fh=r.querySelector('[data-k="fh"]'); if(!fh) return;
-  const on=!!(S.cfg.fhist&&S.frameLog.length&&(!isLong()||(S.fhPop&&Date.now()-S.fhPop.shown<S.fhPop.dur)));
+  const on=!!(S.cfg.fhist&&S.frameLog.length&&S.fhPop&&Date.now()-S.fhPop.shown<S.fhPop.dur); /* счёт партий появляется после партии и плавно уезжает */
   if(fh.classList.contains('has')!==on) fh.classList.toggle('has',on); }
 function fhHTML(c){
   const L=S.frameLog||[], prev=c._prev.fhn; c._prev.fhn=L.length;
@@ -1430,10 +1441,10 @@ function updSide(c){
   setK(c,'sdT',esc([S.title,S.subtitle].filter(Boolean).join(' · ')));
   setK(c,'sdR',esc(racePhrase()));
   [[A,'A',0],[B,'B',1]].forEach(([p,k,i])=>{
-    c.querySelector(`[data-k="sd${k}"]`).classList.toggle('on',S.turn===i&&w<0);
+    c.querySelector(`[data-k="sd${k}"]`).classList.toggle('on',S.turn===i&&w<0&&!C.simple);
     setK(c,'sdF'+k,C.flags?flag(p.country,''):'');
     setK(c,'sdN'+k,teamHTML(i)); const ne=c.querySelector(`[data-k="sdN${k}"]`); ne.classList.toggle('fitx',!isPair()); ne.classList.toggle('fitt',isPair());
-    setK(c,'sdB'+k,w===i?'<span class="w">победа</span>':(!isLong()&&C.balls&&S.ballsTo>0?`${p.balls} ш.`:(S.turn===i&&S.series>1?`серия ${S.series}`:'')));
+    setK(c,'sdB'+k,w===i?'<span class="w">победа</span>':(!isLong()&&C.balls&&S.ballsTo>0?`${p.balls} ш.`:(S.turn===i&&S.series>1&&!C.simple?`серия ${S.series}`:'')));
     setNum(c,'sdS'+k,'sdS'+k,p.frames);
     c.querySelector(`[data-k="sdS${k}"]`).classList.toggle('w3',p.frames>99);
   });
@@ -1568,7 +1579,7 @@ function updateStage(c,first){
   setK(c,'nmA',nameHTML(0)); setK(c,'nmB',nameHTML(1));
   setNum(c,'frA','frA',A.frames); setNum(c,'frB','frB',B.frames);
   setK(c,'mc',C.mclock?'<span data-mc></span><small>время матча</small>':`<span class="race">до ${S.raceTo}</span>`);
-  const balls=C.balls&&!isLong(), row2=C.balls||C.timer; c.querySelector('[data-k="g"]').classList.toggle('one',!row2);
+  const balls=C.balls&&!isLong(), row2=C.balls||tOn(); c.querySelector('[data-k="g"]').classList.toggle('one',!row2); c.querySelector('[data-k="g"]').classList.toggle('nt',!tOn());
   setK(c,'blA',ballsHTML(c,0)); setK(c,'blB',ballsHTML(c,1));
   if(balls){ setNum(c,'cnA','cnA',A.balls); setNum(c,'cnB','cnB',B.balls); } else { setK(c,'cnA',''); setK(c,'cnB',''); c.querySelector('[data-k="cnA"]')._v=c.querySelector('[data-k="cnB"]')._v=undefined; }
   const sp=C.sponsors||[];
@@ -1662,7 +1673,7 @@ function simpleBtns(i,p,extBtn){ /* режим «только счёт»: без
       <button class="ab frame" style="grid-column:auto" data-rack="${i}" data-rk="full">Новая пирамида: полная</button><button class="ab frame" style="grid-column:auto" data-rack="${i}" data-rk="cut">Новая пирамида: неполная</button><span></span>`
     :`<button class="ab pot" style="grid-column:span 2" data-b="1" data-i="${i}">Шар +1<small>на ${S.ballsTo||8}-м шаре — партия</small></button><button class="ab miss" data-b="-1" data-i="${i}">Шар −1</button>
       <button class="ab frame" style="grid-column:span 2" data-f="1" data-i="${i}">+ Партия</button><button class="ab miss" data-f="-1" data-i="${i}">Партия −1</button>`}
-    ${extBtn}</div>`;
+</div>`;
 }
 function panelCol(i){
   const p=S.players[i], c=i?'b':'a', left=S.shot.extN-p.extUsed;
@@ -1758,6 +1769,7 @@ function renderComm(){
   tick();
 }
 function renderAll(external){
+  document.body.classList.toggle('simple',!!(S.cfg&&S.cfg.simple));
   if(isComm()){ renderComm(); return; }
   if(isOverlay()){ updateStage($('ovWrap')); return; }
   updateStage($('pv'));
@@ -1811,7 +1823,7 @@ function beep(freq,dur,vol){
   }catch(e){}
 }
 function alertShot(sh){
-  if(isOverlay()||!S||!S.cfg.timer||sh.up||!S.clock.running||!sndOn()||winner()>=0) { lastAlert=null; return; }
+  if(isOverlay()||!S||!tOn()||sh.up||!S.clock.running||!sndOn()||winner()>=0) { lastAlert=null; return; }
   const s=sh.secs; if(s===lastAlert) return; lastAlert=s;
   const vib=p=>{ try{ navigator.vibrate&&navigator.vibrate(p) }catch(e){} };
   if(s===10){ beep(880,.25); vib(200); }
@@ -1828,12 +1840,12 @@ function tick(only){
     r.querySelectorAll('[data-mc]').forEach(e=>e.textContent=mt);
     r.querySelectorAll('[data-fc]').forEach(e=>e.textContent=ft);
     r.querySelectorAll('[data-shotm]').forEach(e=>{
-      const off=!S.cfg.timer||winner()>=0;
+      const off=!tOn()||winner()>=0;
       e.className='sd-sh'+(off?' off':'')+(sh.up?' up':'')+(!sh.up&&sh.secs<=10?' crit':(!sh.up&&sh.frac<=.5?' warn':''));
       e.querySelector('i').style.width=(sh.frac*100).toFixed(1)+'%'; e.querySelector('b').textContent=sh.txt;
     });
     r.querySelectorAll('[data-shot]').forEach(e=>{
-      const off=!S.cfg.timer||winner()>=0;
+      const off=!tOn()||winner()>=0;
       e.className='shot c4 r2'+(off?' off':'')+(sh.up?' up':'')+(paused?' paused':'')+(!sh.up&&sh.secs<=10?' crit':(!sh.up&&sh.frac<=.5?' warn':''));
       e.querySelector('i').style.width=(sh.frac*100).toFixed(1)+'%';
       e.querySelector('b').textContent=sh.txt;
