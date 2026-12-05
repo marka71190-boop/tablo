@@ -556,6 +556,11 @@ body.simple .c-p.on{border-color:#1d2742;background:#0e1527}
 body.simple #cMcl{font:600 30px Oswald;color:#fff}
 .c-grid .ab{min-height:0;height:100%;font-size:21px;border-radius:14px}
 .c-grid .ab small{font-size:14px}
+.planb{font:600 12px 'Roboto Condensed';letter-spacing:1px;border-radius:6px;padding:3px 8px;border:1px solid #c9a14a;color:#f1d58a;background:#2c2510}
+.planb:empty{display:none}.planb.basic{border-color:#4b5672;color:#cfd6e6;background:#141d33}.planb.none{border-color:#8a1426;color:#ffb3bd;background:#3a0b16}
+#lockBtns a{display:grid;place-items:center;min-height:54px;border-radius:12px;text-decoration:none;font:600 18px Oswald;text-transform:uppercase;letter-spacing:1px;color:#fff}
+/* BASIC: таймера удара, секундомера и звука нет */
+body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:has(#sndOn),body.basic #cExt,body.basic #cClk2,body.basic #cPause,body.basic .thint,body.basic #cMcl{display:none}
 .c-dlg{display:none;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);place-items:center;padding:20px}
 .c-dlg>div{display:grid;gap:12px;width:100%;max-width:420px;background:#0e1527;border:1px solid #c9a14a;border-radius:16px;padding:18px}
 .c-dlg b{font:600 20px Oswald;text-transform:uppercase;text-align:center}.c-dlg .ab{min-height:70px;font-size:20px;grid-column:auto}
@@ -576,6 +581,7 @@ body.simple #cMcl{font:600 30px Oswald;color:#fff}
 
 <div id="ovWrap"></div>
 <div id="comm"></div>
+<div id="lockDlg" class="c-dlg"><div><b>Подписка закончилась</b><span id="lockTxt" style="text-align:center;color:#aab4cb;line-height:1.45"></span><div id="lockBtns" style="display:grid;gap:8px"></div><a href="/" class="ab miss" style="min-height:50px;display:grid;place-items:center;text-decoration:none;font-size:16px">← Все столы</a></div></div>
 <div id="cRackDlg" class="c-dlg"><div><b id="rkTitle">Какую пирамиду ставим?</b><span id="rkSub" style="text-align:center;color:#aab4cb"></span><button class="ab frame" data-crk="cut">Неполная (14 шаров + 2 на столе)<small>без разбоя — серия продолжается</small></button><button class="ab frame" data-crk="full">Полная (15 шаров + биток)<small>разбой, биток с руки из «дома»</small></button><button class="ab miss" data-crk="x">Позже</button></div></div>
 <div id="cmp">
   <div class="c-top"><button class="modebtn" id="toFull">☰ Полный</button><select id="cScr"></select><span class="net" id="net2">…</span></div>
@@ -601,7 +607,7 @@ body.simple #cMcl{font:600 30px Oswald;color:#fff}
   </div>
 
   <div class="card2 links">
-    <div class="hd2"><span><a href="/" class="back">← Все столы</a> · <b id="tblName" style="color:#fff"></b></span><span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="pres" id="pres"></span><span class="net" id="net">Подключение…</span></span></div>
+    <div class="hd2"><span><a href="/" class="back">← Все столы</a> · <b id="tblName" style="color:#fff"></b></span><span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="planb" id="planB"></span><span class="pres" id="pres"></span><span class="net" id="net">Подключение…</span></span></div>
     <div class="lk"><span>Ссылка для OBS — источник «Браузер», 3840×2160 (4K)</span><input readonly id="obsUrl"><button class="sm" data-copy="obsUrl">Копировать</button></div>
     <div class="lk"><span>Мини-счёт для бокового ракурса — отдельный источник «Браузер» в сцене боковой камеры (всегда маленький счёт)</span><input readonly id="obsSide"><button class="sm" data-copy="obsSide">Копировать</button></div>
     <div class="lk"><span>Экран комментатора — открыть на ноутбуке/планшете комментатора, в эфир не выводится</span><input readonly id="commUrl"><button class="sm" data-copy="commUrl">Копировать</button></div>
@@ -909,10 +915,29 @@ function save(){
   push(); renderAll();
 }
 /* state as sent over the wire: match clock as elapsed time, so devices with different clocks agree */
+/* ---- тариф стола: BASIC / PRO / ULTRA; без оплаты — «Подписка закончилась» ---- */
+let PLAN=null;
+const tier=()=>PLAN?PLAN.tier:'ultra'; // пока сервер не ответил — ничего не ограничиваем
+const isPro=()=>{ const t=tier(); return t==='pro'||t==='ultra'; };
+const locked=()=>!!(PLAN&&!PLAN.tier);
+const PRO_SCR=['vs','winner','bracket','chart','poll','side'];
+const TIER_NAME={basic:'BASIC',pro:'PRO',ultra:'ULTRA'};
+// BASIC: без фото, секундомера, таймера удара и рекламы в табло; настройки клуба не трогаем — только показ
+function withPlan(fn){
+  if(!S||!S.cfg||isPro()) return fn();
+  const real=S.cfg; S.cfg=Object.assign({},real,{photos:false,bodies:false,mclock:false,timer:false,spBug:false,pSpons:false});
+  Object.defineProperty(S,'__real',{value:real,configurable:true,enumerable:false});
+  try{ return fn(); } finally{ S.cfg=real; delete S.__real; }
+}
+function setPlan(pl){
+  const was=PLAN&&PLAN.tier; PLAN=pl;
+  if(ready&&(PLAN.tier!==was)) renderAll(true);
+}
 function wire(){
   const o=Object.assign({},S,{mclock:{running:S.mclock.running,acc:mel(),start:0},pclock:{running:S.pclock.running,acc:pel(),start:0}});
   if(S.lt) o.lt=Object.assign({},S.lt,{el:Date.now()-S.lt.shown,shown:0});
   if(S.fhPop) o.fhPop=Object.assign({},S.fhPop,{el:Date.now()-S.fhPop.shown,shown:0});
+  if(S.__real) o.cfg=S.__real;
   return o;
 }
 const relClock=(c,age,now)=>{ const a=(+(c&&c.acc)||0)+(c&&c.running?age:0); return c&&c.running?{running:true,start:now-a,acc:0}:{running:false,start:now,acc:a}; };
@@ -927,9 +952,10 @@ function push(){
   if(wsOpen){ ws.send(JSON.stringify(body)); return; }
   fetch('/api/state/'+TABLE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     .then(r=>{ if(r.status===401){location.href='/login?next='+encodeURIComponent(location.pathname);return null} return r.json() })
-    .then(j=>{ if(j&&j.rev) lastRev=Math.max(lastRev,j.rev) }).catch(()=>setNet(false,'Нет связи'));
+    .then(j=>{ if(j&&j.plan) setPlan(j.plan); if(j&&j.rev) lastRev=Math.max(lastRev,j.rev) }).catch(()=>setNet(false,'Нет связи'));
 }
 function apply(m,fromPoll){
+  if(m&&m.plan) setPlan(m.plan);
   if(!m||m.type!=='state') return;
   if(fromPoll&&ready&&!isOverlay()&&Date.now()-lastLocal<3000) return;
   if(m.rev&&m.rev<=lastRev&&ready) return;
@@ -950,7 +976,7 @@ function connect(){
   try{ ws=new WebSocket(proto+'://'+location.host+'/ws?table='+encodeURIComponent(TABLE)+'&role='+(isComm()?'k':isOverlay()?(VIEW==='side'?'side':'o'):'t')); }catch(e){ return onFail(); }
   const t=setTimeout(()=>{ if(!wsOpen) try{ws.close()}catch(e){} },8000);
   ws.onopen=()=>{ clearTimeout(t); wsOpen=true; wsFails=0; setNet(true,'Онлайн'); };
-  ws.onmessage=e=>{ let m; try{m=JSON.parse(e.data)}catch(_){return} if(m.type==='ack') lastRev=Math.max(lastRev,m.rev); else if(m.type==='presence') showPresence(m.n); else if(m.type==='poll') setPoll(m); else apply(m); };
+  ws.onmessage=e=>{ let m; try{m=JSON.parse(e.data)}catch(_){return} if(m.type==='ack') lastRev=Math.max(lastRev,m.rev); else if(m.type==='presence') showPresence(m.n); else if(m.type==='poll') setPoll(m); else if(m.type==='plan') setPlan(m.plan); else apply(m); };
   ws.onclose=()=>{ clearTimeout(t); const was=wsOpen; wsOpen=false; if(was) setNet(false,'Переподключение…'); onFail(); };
 }
 function onFail(){
@@ -1107,7 +1133,8 @@ const STATDEF={
   fpts:['Штрафных получено',q=>q.fpts||0,null,0]
 };
 const isLong=()=>S.game==='long';
-function statList(){return S.cfg.stats.filter(x=>x.on&&STATDEF[x.id]&&!(isLong()&&x.id==='frames')).map(x=>[x.label||STATDEF[x.id][0],...STATDEF[x.id].slice(1)])}
+const BASIC_STATS=['made','foreign','own']; /* BASIC: счёт и забитые шары */
+function statList(){ if(!isPro()) return BASIC_STATS.filter(id=>STATDEF[id]).map(id=>[STATDEF[id][0],...STATDEF[id].slice(1)]); return S.cfg.stats.filter(x=>x.on&&STATDEF[x.id]&&!(isLong()&&x.id==='frames')).map(x=>[x.label||STATDEF[x.id][0],...STATDEF[x.id].slice(1)])}
 function frameStats(X=S){
   return X.players.map((p,i)=>{const b=X.fs.base[i]||{}, q={}; CNT.forEach(k=>q[k]=(p[k]||0)-(b[k]||0));
     q.best=X.fs.best[i]||0; q.frames=p.frames; q.brk=X.fs.brk?(X.fs.brk.i===i?X.fs.brk.ok:null):null; return q;});
@@ -1257,6 +1284,7 @@ function statCard(kind){
     }
   } else { Q=matchStats(); clk='<span data-mc></span>'; label='Статистика встречи'; }
   const noBrk=isF&&L&&(Q===S.lastFrame?.p?S.lastFrame.k==='cut':S.rk==='cut');
+  if(!isPro()) clk=''; /* BASIC: без секундомера */
   const rows=statRows(Q,isF,noBrk), rh=Math.max(36,Math.min(64,Math.floor((extra?600:700)/Math.max(1,rows.length))-5));
   const nm=p=>`<div class="n">${S.cfg.flags?flag(p.country):''}<span class="fitx">${esc(teamName(p))}</span></div>`;
   return hdHTML()+`<div class="vsrow">${nm(A)}<div class="s">${sa}</div><div class="c">${clk}</div><div class="s">${sb}</div>${nm(B)}</div>
@@ -1603,8 +1631,10 @@ function updateStage(c,first){
   setK(c,'slC',slidesHTML()); fillQR(c);
   setK(c,'chC',chartCard());
   let scr=(S.screen==='spons'&&!sp.length)||(S.screen==='slides'&&!(C.slides||[]).length)?'hidden':S.screen;
-  if(C.simple&&['frame','match','chart'].includes(scr)) scr='bug'; /* только счёт: экранов статистики нет */
-  if(VIEW==='side') scr=S.screen==='hidden'?'hidden':'side'; // отдельная ссылка для бокового ракурса: всегда мини-счёт
+  if(C.simple&&['frame','match','chart'].includes(scr)) scr='bug';
+  if(!isPro()&&PRO_SCR.includes(scr)) scr='bug'; /* BASIC: VS, победитель, сетка, график, опрос, мини-счёт — в PRO */ /* только счёт: экранов статистики нет */
+  if(VIEW==='side') scr=S.screen==='hidden'||!isPro()?'hidden':'side';
+  if(locked()) scr='hidden'; /* подписка закончилась — в эфир ничего не выводим */ // отдельная ссылка для бокового ракурса: всегда мини-счёт
   const tkOn=!!(C.tkOn&&['bug','break','bracket'].includes(scr));
   st.classList.toggle('tk',tkOn); updTicker(c,tkOn);
   if(scr==='bracket'&&Date.now()-brT>15000) loadBracket();
@@ -1677,7 +1707,7 @@ function simpleBtns(i,p,extBtn){ /* режим «только счёт»: без
 }
 function panelCol(i){
   const p=S.players[i], c=i?'b':'a', left=S.shot.extN-p.extUsed;
-  const extBtn=S.shot.mode==='down'&&S.shot.extN>0?`<button class="ab ext" data-ext="${i}" ${left>0?'':'disabled'}>Продление +${S.shot.ext}<small>осталось ${Math.max(0,left)} из ${S.shot.extN}</small></button>`:'<span></span>';
+  const extBtn=tOn()&&S.shot.mode==='down'&&S.shot.extN>0?`<button class="ab ext" data-ext="${i}" ${left>0?'':'disabled'}>Продление +${S.shot.ext}<small>осталось ${Math.max(0,left)} из ${S.shot.extN}</small></button>`:'<span></span>';
   return `<div class="card2 pcol ${c} ${S.turn===i?'on':''}">
     <h2><span>${esc(teamName(p))}${isPair()&&p.name2?`<small style="display:block;font:500 14px 'Roboto Condensed';color:#c9a14a;text-transform:none">бьёт: ${esc(curM(i)?p.name2:p.name)}</small>`:''}</span><span class="fbig2">${p.frames}<small>${isLong()?` из ${S.raceTo}${S.cfg.simple?'':` · на столе ${S.onT??16} ш.`}`:` партии · ${p.balls} ш.`}</small></span></h2>
     ${S.cfg.simple?simpleBtns(i,p,extBtn):`<div class="btns">
@@ -1739,6 +1769,7 @@ function syncFields(force){
 }
 const SCR_NAME={bug:'Счёт',vs:'VS',frame:'Партия',match:'Встреча',bracket:'Сетка',break:'Перерыв',winner:'Победитель',spons:'Спонсоры',side:'Мини-счёт',chart:'График',poll:'Опрос',slides:'Вставки',hidden:'Скрыто'};
 function renderComm(){
+  if(!isPro()){ $('comm').innerHTML=`<div class="cm-top"><h1>Экран комментатора</h1></div><div style="padding:40px 10px;text-align:center;color:#aab4cb;font-size:20px">${locked()?'Подписка на этот стол закончилась.':'Экран комментатора доступен в тарифе PRO.'}</div>`; return; }
   const el=$('comm'), [A,B]=S.players, w=winner(), L=isLong();
   const cur=frameStats(), M=matchStats(), ids=STAT_ALL.filter(id=>!(L&&id==='frames'));
   const tbl=(Q,isF)=>`<table class="cm-t">${ids.map(id=>{ const d=STATDEF[id], f=d[1], fm=d[2], dir=d[3];
@@ -1768,15 +1799,28 @@ function renderComm(){
       <div class="cm-box cm-log" style="margin-top:10px"><h3>Последние действия</h3>${log||'<span style="color:#8590aa">Пока ничего</span>'}</div></div></div>`;
   tick();
 }
-function renderAll(external){
+function renderPlan(){
+  if(isOverlay()||isComm()) return;
+  const b=$('planB'); if(b){ const t=tier(); b.className='planb '+(t||'none')+(t==='basic'?' basic':''); b.textContent=!PLAN?'':t?(PLAN.forever?'ULTRA · бессрочно':'Тариф '+TIER_NAME[t]+' · сегодня'):'Не оплачено'; }
+  const L=locked(), dlg=$('lockDlg'); dlg.style.display=L?'grid':'none';
+  if(L){ const c=PLAN.contacts||{}, btns=[];
+    if(c.tg){ const u=/^https?:/.test(c.tg)?c.tg:'https://t.me/'+c.tg.replace(/^@/,''); btns.push(`<a href="${esc(u)}" target="_blank" rel="noopener" style="background:#229ED9">Telegram</a>`); }
+    if(c.wa){ btns.push(`<a href="https://wa.me/${esc(c.wa.replace(/\D/g,''))}" target="_blank" rel="noopener" style="background:#1DA851">WhatsApp</a>`); }
+    if(c.phone){ btns.push(`<a href="tel:${esc(c.phone.replace(/[^\d+]/g,''))}" style="background:#141d33;border:1px solid #26314f">📞 ${esc(c.phone)}</a>`); }
+    $('lockTxt').textContent=`Этот стол не оплачен на сегодняшний игровой день. Чтобы продолжить трансляцию, напишите нам — продлим подписку.`;
+    $('lockBtns').innerHTML=btns.join('')||'<span style="text-align:center;color:#8590aa">Свяжитесь с администратором табло.</span>'; }
+}
+function renderAll(external){ return withPlan(()=>renderAll0(external)); }
+function renderAll0(external){
   document.body.classList.toggle('simple',!!(S.cfg&&S.cfg.simple));
+  document.body.classList.toggle('basic',!isPro()); renderPlan();
   if(isComm()){ renderComm(); return; }
   if(isOverlay()){ updateStage($('ovWrap')); return; }
   updateStage($('pv'));
   $('pcols').innerHTML=panelCol(0)+panelCol(1);
   $('turnA').textContent='▶ '+teamName(S.players[0]); $('turnB').textContent=teamName(S.players[1])+' ◀';
   $('turnA').classList.toggle('act',S.turn===0); $('turnB').classList.toggle('act',S.turn===1);
-  document.querySelectorAll('#scrSeg button').forEach(b=>{ b.classList.toggle('act',b.dataset.v===S.screen); b.style.display=S.cfg.simple&&['frame','match','chart'].includes(b.dataset.v)?'none':''; });
+  document.querySelectorAll('#scrSeg button').forEach(b=>{ b.classList.toggle('act',b.dataset.v===S.screen); b.style.display=(S.cfg.simple&&['frame','match','chart'].includes(b.dataset.v))||(!isPro()&&PRO_SCR.includes(b.dataset.v))?'none':''; });
   document.querySelectorAll('#bgSeg button').forEach(b=>b.classList.toggle('act',b.dataset.v===S.bg));
   $('pauseBtn').textContent=S.clock.running?'⏸':'▶';
   $('mPause').textContent=S.mclock.running?'⏸':'▶';
@@ -1830,7 +1874,8 @@ function alertShot(sh){
   else if(s>0&&s<=5){ beep(1000,.09); vib(70); }
   else if(s===0){ beep(440,.8,.25); vib([300,100,300]); }
 }
-function tick(only){
+function tick(only){ return withPlan(()=>tick0(only)); }
+function tick0(only){
   if(!S) return;
   const mt=fmtH(mel()), ft=fmtH(mel()-S.fs.at), sh=shotInfo(), paused=!S.clock.running;
   if(isComm()){ document.querySelectorAll('[data-cc]').forEach(e=>{ e.textContent=sh.txt; e.className='sh'+(paused?' paused':'')+(!sh.up&&sh.secs<=10?' crit':(!sh.up&&sh.frac<=.5?' warn':'')); }); }
@@ -2025,9 +2070,9 @@ $('saveMatch').onclick=()=>{
   if(!saveArmed){ saveArmed=true; b.classList.add('arm'); b.textContent='Сохранить и начать новый?'; setTimeout(()=>{saveArmed=false;b.classList.remove('arm');b.textContent=txt},3000); return; }
   saveArmed=false; b.classList.remove('arm'); b.textContent=txt;
   fetch('/api/matches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:TABLE,state:Object.assign(wire(),{players:S.players.map(p=>Object.assign({},p,{name:teamName(p,true)}))})})})
-    .then(r=>{ if(!r.ok) throw 0; return r.json(); })
+    .then(r=>r.json().then(j=>{ if(!r.ok) throw j; return j; }))
     .then(()=>{ snap(); freshMatch(); S.screen='bug'; save(); toast('Матч сохранён в историю'); })
-    .catch(()=>toast('Не удалось сохранить матч',true));
+    .catch(j=>toast(j&&j.error?j.error:'Не удалось сохранить матч',true));
 };
 
 /* ---- экраны ---- */
@@ -2163,7 +2208,7 @@ function renderCompact(){
   const t=S.players[S.turn]; $('cWho').innerHTML=`▶ ${esc(isPair()&&t.name2?(curM(S.turn)?t.name2:t.name):t.name)}${S.series>1?` · серия ${S.series}`:''}${isLong()&&!S.cfg.simple?` · на столе ${S.onT??16}`:''}`;
   const left=S.shot.extN-t.extUsed; const ce=$('cExt'); ce.textContent=`+${S.shot.ext} (${Math.max(0,left)})`; ce.disabled=S.shot.mode!=='down'||left<=0;
   $('cPause').textContent=S.clock.running?'⏸ Таймер':'▶ Таймер';
-  $('cScr').querySelectorAll('option').forEach(o=>o.hidden=!!(S.cfg.simple&&['frame','match','chart'].includes(o.value)));
+  $('cScr').querySelectorAll('option').forEach(o=>o.hidden=!!((S.cfg.simple&&['frame','match','chart'].includes(o.value))||(!isPro()&&PRO_SCR.includes(o.value))));
   $('cScr').value=S.screen;
   if(!sg) $('cGrid').querySelector('[data-ca=foul] small').textContent=isLong()?'+1 очко сопернику':(S.foulBall?'+1 шар сопернику':'ход сопернику');
   if(!cfArm) $('cFrame').textContent=isLong()?'Разбой':'+ Партия';
