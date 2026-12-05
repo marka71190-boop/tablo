@@ -21,7 +21,8 @@ button{width:100%;margin-top:14px;border:0;border-radius:10px;padding:14px;font:
 <body>
 <form class="box" id="f">
   <h1><b>●</b> Табло · Пирамида</h1>
-  <p>Вход для оператора</p>
+  <p>Вход для клуба или администратора</p>
+  <input id="lg" placeholder="Логин клуба (администратору — пусто)" autocomplete="username" autocapitalize="off" spellcheck="false" style="margin-bottom:10px">
   <input type="password" id="pw" placeholder="Пароль" autocomplete="current-password" autofocus>
   <button type="submit">Войти</button>
   <div class="err" id="err"></div>
@@ -31,7 +32,7 @@ document.getElementById('f').addEventListener('submit',async e=>{
   e.preventDefault();
   const err=document.getElementById('err'); err.textContent='';
   try{
-    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})});
+    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:document.getElementById('lg').value.trim(),password:document.getElementById('pw').value})});
     const j=await r.json();
     if(!r.ok){ err.textContent=j.error||'Ошибка входа'; return; }
     const next=new URLSearchParams(location.search).get('next')||'/';

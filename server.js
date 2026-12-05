@@ -93,21 +93,37 @@ const del = (k) => { delete mem[k]; store.mark(k, true); };
 /* ===================== helpers ===================== */
 const uid = (n = 8) => crypto.randomBytes(n).toString('base64url').replace(/[^a-zA-Z0-9]/g, '').slice(0, n + 2) || uid(n);
 const sign = (s) => crypto.createHmac('sha256', SECRET).update(s).digest('base64url');
-function makeToken() { const p = Date.now().toString(36) + '.' + uid(6); return p + '.' + sign(p); }
+// роль в подписанной сессии: «a» — администратор, «c-<клуб>-<версия пароля>» — клуб
+function makeToken(tag = 'a') { const p = Date.now().toString(36) + '.' + uid(6) + '.' + tag; return p + '.' + sign(p); }
 function checkToken(t) {
-  if (!t) return false;
-  const i = t.lastIndexOf('.'); if (i < 0) return false;
+  if (!t) return null;
+  const i = t.lastIndexOf('.'); if (i < 0) return null;
   const p = t.slice(0, i), s = t.slice(i + 1);
   const exp = sign(p);
-  if (s.length !== exp.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(exp))) return false;
-  const ts = parseInt(p.split('.')[0], 36);
-  return Date.now() - ts < 1000 * 60 * 60 * 24 * 60; // 60 дней
+  if (s.length !== exp.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(exp))) return null;
+  const parts = p.split('.'), ts = parseInt(parts[0], 36);
+  if (!(Date.now() - ts < 1000 * 60 * 60 * 24 * 60)) return null; // 60 дней
+  const tag = parts[2] || 'a'; // старые сессии (до клубов) — администратор
+  if (tag === 'a') return { role: 'admin' };
+  const m = /^c-([\w]+)-(\d+)$/.exec(tag); if (!m) return null;
+  const c = clubById(m[1]); if (!c || String(c.ver || 0) !== m[2]) return null; // клуб удалён или сменили пароль
+  return { role: 'club', club: c.id };
 }
 function cookies(req) {
   const o = {}; (req.headers.cookie || '').split(';').forEach(c => { const i = c.indexOf('='); if (i > 0) o[c.slice(0, i).trim()] = decodeURIComponent(c.slice(i + 1).trim()); });
   return o;
 }
-const authed = (req) => checkToken(cookies(req).sid);
+const sess = (req) => checkToken(cookies(req).sid);
+const authed = (req) => !!sess(req);
+const isAdmin = (req) => { const x = sess(req); return !!x && x.role === 'admin'; };
+// клуб, с данными которого работает запрос: у клуба — свой, у администратора — выбранный в админке (cookie «as»)
+function clubOf(req) {
+  const x = sess(req); if (!x) return null;
+  if (x.role === 'club') return x.club;
+  const a = cookies(req).as; return a && clubById(a) ? a : MAIN;
+}
+// писать в стол может администратор или клуб, которому стол принадлежит
+const canTable = (req, id) => { const x = sess(req); return !!x && (x.role === 'admin' || tableClub.get(id) === x.club); };
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
   const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
@@ -165,9 +181,28 @@ function limited(ip, max = 10) {
   tries.set(ip, t); return t.length >= max;
 }
 
+/* ===================== клубы ===================== */
+// данные первого клуба (ваш) лежат под прежними ключами — ссылки и история не меняются; у других клубов — с приставкой c:<id>:
+const MAIN = 'main';
+const K = (club, k) => (club === MAIN ? k : 'c:' + club + ':' + k);
+const clubs = () => get('clubs', []);
+const clubById = (id) => clubs().find(c => c.id === id);
+const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('base64');
+function setPw(c, pw) { c.salt = uid(12); c.hash = hashPw(pw, c.salt); c.ver = (c.ver || 0) + 1; }
+function checkPw(c, pw) {
+  if (!c.hash || !c.salt) return false;
+  const a = Buffer.from(hashPw(pw, c.salt)), b = Buffer.from(c.hash);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const pubClub = (c) => ({ id: c.id, name: c.name, login: c.login || '', tz: c.tz || 'Europe/Moscow', forever: !!c.forever, created: c.created, tables: tablesOf(c.id).length });
+
 /* ===================== tables & live state ===================== */
-const tables = () => get('tables', []);
-const tableById = (id) => tables().find(t => t.id === id);
+const tablesOf = (club) => get(K(club, 'tables'), []);
+const tableClub = new Map(); // id стола -> id клуба
+function indexTables() { tableClub.clear(); for (const c of clubs()) for (const t of tablesOf(c.id)) tableClub.set(t.id, c.id); }
+function setTables(club, list) { set(K(club, 'tables'), list); indexTables(); }
+function newTableId() { let id; do id = uid(6).toLowerCase(); while (tableClub.has(id)); return id; }
+const tableById = (id) => { const c = tableClub.get(id); return c ? tablesOf(c).find(t => t.id === id) : undefined; };
 const live = new Map(); // id -> {state, rev, el, at}
 function liveOf(id) {
   if (!live.has(id)) { const s = get('state:' + id, null); live.set(id, s ? s : { state: null, rev: 0, el: 0, at: Date.now() }); }
@@ -260,7 +295,7 @@ function propagate(br) {
   return br;
 }
 function bracketResult(mt) {
-  const br = get('bracket', null); if (!br || mt.players.length < 2) return;
+  const club = tableClub.get(mt.tableId) || MAIN, br = get(K(club, 'bracket'), null); if (!br || mt.players.length < 2) return;
   const [p, q] = mt.players.map(x => normName(x.name));
   for (const r of br.rounds) for (const m of r.matches) {
     if (m.sa != null || m.sb != null || m.ta || m.tb) continue;
@@ -268,7 +303,7 @@ function bracketResult(mt) {
     if (a === p && b === q) { m.sa = mt.players[0].frames; m.sb = mt.players[1].frames; }
     else if (a === q && b === p) { m.sa = mt.players[1].frames; m.sb = mt.players[0].frames; }
     else continue;
-    br.updated = Date.now(); set('bracket', propagate(br)); return;
+    br.updated = Date.now(); set(K(club, 'bracket'), propagate(br)); return;
   }
 }
 
@@ -281,26 +316,40 @@ async function api(req, res, url) {
     const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     if (limited(ip)) return json(res, { error: 'Слишком много попыток. Подождите 10 минут.' }, 429);
     const b = await readBody(req);
-    const a = Buffer.from(String(b.password || '')), e = Buffer.from(PASSWORD);
-    if (a.length !== e.length || !crypto.timingSafeEqual(a, e)) { tries.get(ip).push(Date.now()); return json(res, { error: 'Неверный пароль' }, 403); }
+    const login = clean(b.login, 60).toLowerCase();
+    let tag = null;
+    if (!login || login === 'admin') { // без логина — пароль администратора
+      const a = Buffer.from(String(b.password || '')), e = Buffer.from(PASSWORD);
+      if (a.length === e.length && crypto.timingSafeEqual(a, e)) tag = 'a';
+    } else {
+      const c = clubs().find(x => x.login && x.login.toLowerCase() === login);
+      if (c && checkPw(c, b.password || '')) tag = 'c-' + c.id + '-' + (c.ver || 0);
+    }
+    if (!tag) { tries.get(ip).push(Date.now()); return json(res, { error: login ? 'Неверный логин или пароль' : 'Неверный пароль' }, 403); }
     const secure = (req.headers['x-forwarded-proto'] || '').includes('https') ? '; Secure' : '';
-    return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `sid=${makeToken()}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 60}${secure}` });
+    return send(res, 200, { ok: true, admin: tag === 'a' }, undefined, { 'Set-Cookie': [`sid=${makeToken(tag)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 60}${secure}`, 'as=; Path=/; Max-Age=0'] });
   }
-  if (p === '/api/logout') return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': 'sid=; Path=/; Max-Age=0' });
-  if (p === '/api/me') return json(res, { auth: authed(req), storage: store.kind, defaultPassword: !process.env.ADMIN_PASSWORD });
+  if (p === '/api/logout') return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': ['sid=; Path=/; Max-Age=0', 'as=; Path=/; Max-Age=0'] });
+  if (p === '/api/me') {
+    const x = sess(req), c = x ? clubById(clubOf(req)) : null;
+    return json(res, { auth: !!x, admin: !!x && x.role === 'admin', club: c ? { id: c.id, name: c.name } : null, storage: store.kind, defaultPassword: !process.env.ADMIN_PASSWORD });
+  }
 
   // public read of a table state (polling fallback for overlay)
   let mm;
   if ((mm = /^\/api\/state\/([\w-]+)$/.exec(p))) {
     const id = mm[1]; if (!tableById(id)) return json(res, { error: 'Стол не найден' }, 404);
     if (m === 'GET') return json(res, snapshot(id));
-    if (m === 'POST') { if (!need()) return; const b = await readBody(req); return json(res, { rev: putState(id, b.state, b.el, null) }); }
+    if (m === 'POST') { if (!canTable(req, id)) return json(res, { error: 'auth' }, 401); const b = await readBody(req); return json(res, { rev: putState(id, b.state, b.el, null) }); }
   }
   if ((mm = /^\/api\/table\/([\w-]+)$/.exec(p)) && m === 'GET') {
     const t = tableById(mm[1]); return t ? json(res, t) : json(res, { error: 'Стол не найден' }, 404);
   }
 
-  if (p === '/api/bracket' && m === 'GET') return json(res, get('bracket', null));
+  if (p === '/api/bracket' && m === 'GET') { // табло читает сетку своего клуба по ?t=<стол>
+    const t = url.searchParams.get('t'), club = (t && tableClub.get(t)) || clubOf(req) || MAIN;
+    return json(res, get(K(club, 'bracket'), null));
+  }
 
   // опрос зрителей «Кто победит?»: голосовать может кто угодно по ссылке/QR, один голос с устройства
   if ((mm = /^\/api\/poll\/([\w-]+)$/.exec(p))) {
@@ -312,7 +361,7 @@ async function api(req, res, url) {
     if (m === 'POST') {
       const b = await readBody(req);
       if (b.action) { // управление — только оператор
-        if (!authed(req)) return json(res, { error: 'auth' }, 401);
+        if (!canTable(req, id)) return json(res, { error: 'auth' }, 401);
         if (b.action === 'open') pl.open = true; else if (b.action === 'close') pl.open = false; else if (b.action === 'reset') pl.votes = {};
         set('poll:' + id, pl); broadcastPoll(id); return json(res, { ok: true });
       }
@@ -330,18 +379,83 @@ async function api(req, res, url) {
   }
 
   if (!need()) return;
+  const C = clubOf(req), admin = isAdmin(req);
+  const noAdmin = () => json(res, { error: 'Только для администратора' }, 403);
+
+  /* ---- админка: клубы ---- */
+  if (p.startsWith('/api/admin/')) {
+    if (!admin) return noAdmin();
+    if (p === '/api/admin/clubs' && m === 'GET') return json(res, clubs().map(pubClub));
+    if (p === '/api/admin/clubs' && m === 'POST') {
+      const b = await readBody(req), list = clubs();
+      const login = clean(b.login, 40).toLowerCase();
+      if (!clean(b.name)) return json(res, { error: 'Впишите название клуба' }, 400);
+      if (!/^[a-z0-9_.-]{3,40}$/.test(login)) return json(res, { error: 'Логин: латиница, цифры, точка, дефис — от 3 символов' }, 400);
+      if (login === 'admin' || list.some(c => (c.login || '').toLowerCase() === login)) return json(res, { error: 'Такой логин уже есть' }, 400);
+      if (String(b.password || '').length < 6) return json(res, { error: 'Пароль — не короче 6 символов' }, 400);
+      let id; do id = uid(6).toLowerCase().replace(/[^a-z0-9]/g, ''); while (!id || clubById(id) || id === MAIN);
+      const c = { id, name: clean(b.name), login, tz: clean(b.tz, 60) || 'Europe/Moscow', created: Date.now() };
+      setPw(c, b.password); list.push(c); set('clubs', list);
+      const n = Math.max(0, Math.min(20, parseInt(b.tables) || 0)), tl = [];
+      for (let k = 1; k <= n; k++) { indexTables(); tl.push({ id: newTableId(), name: 'Стол ' + k, createdAt: Date.now() }); tl.forEach(t => tableClub.set(t.id, id)); }
+      setTables(id, tl);
+      return json(res, pubClub(c));
+    }
+    if ((mm = /^\/api\/admin\/clubs\/([\w]+)$/.exec(p))) {
+      const list = clubs(), c = list.find(x => x.id === mm[1]); if (!c) return json(res, { error: 'Клуб не найден' }, 404);
+      if (m === 'PATCH') {
+        const b = await readBody(req);
+        if (b.name != null) c.name = clean(b.name) || c.name;
+        if (b.tz != null) c.tz = clean(b.tz, 60) || c.tz;
+        if (b.login != null) {
+          const login = clean(b.login, 40).toLowerCase();
+          if (login === '' && c.id === MAIN) delete c.login;
+          else {
+            if (!/^[a-z0-9_.-]{3,40}$/.test(login)) return json(res, { error: 'Логин: латиница, цифры, точка, дефис — от 3 символов' }, 400);
+            if (login === 'admin' || list.some(x => x !== c && (x.login || '').toLowerCase() === login)) return json(res, { error: 'Такой логин уже есть' }, 400);
+            if (login !== c.login) { c.login = login; c.ver = (c.ver || 0) + 1; }
+          }
+        }
+        if (b.password) { if (String(b.password).length < 6) return json(res, { error: 'Пароль — не короче 6 символов' }, 400); setPw(c, b.password); }
+        set('clubs', list); return json(res, pubClub(c));
+      }
+      if (m === 'DELETE') {
+        if (c.id === MAIN) return json(res, { error: 'Свой клуб удалить нельзя' }, 400);
+        for (const t of tablesOf(c.id)) { del('state:' + t.id); del('poll:' + t.id); live.delete(t.id); }
+        for (const k of Object.keys(mem)) if (k.startsWith('c:' + c.id + ':')) del(k);
+        set('clubs', list.filter(x => x !== c)); indexTables(); return json(res, { ok: true });
+      }
+    }
+    if ((mm = /^\/api\/admin\/clubs\/([\w]+)\/tables$/.exec(p)) && m === 'POST') {
+      const c = clubById(mm[1]); if (!c) return json(res, { error: 'Клуб не найден' }, 404);
+      const b = await readBody(req), tl = tablesOf(c.id);
+      const t = { id: newTableId(), name: clean(b.name) || ('Стол ' + (tl.length + 1)), createdAt: Date.now() };
+      tl.push(t); setTables(c.id, tl); return json(res, t);
+    }
+    if (p === '/api/admin/as' && m === 'POST') { // войти в клуб: все разделы показывают его данные
+      const b = await readBody(req), c = clubById(String(b.club || '')); if (!c) return json(res, { error: 'Клуб не найден' }, 404);
+      return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `as=${c.id}; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 60}` });
+    }
+    if (p === '/api/admin/settings' && m === 'GET') return json(res, get('settings', {}));
+    if (p === '/api/admin/settings' && m === 'PUT') {
+      const b = await readBody(req), st = get('settings', {});
+      for (const k of ['tg', 'wa', 'phone']) if (b[k] != null) st[k] = clean(b[k], 80);
+      set('settings', st); return json(res, st);
+    }
+    return json(res, { error: 'not found' }, 404);
+  }
 
   // шаблоны турниров: набор настроек, который можно применить к одному или ко всем столам
-  if (p === '/api/templates' && m === 'GET') return json(res, get('templates', []));
+  if (p === '/api/templates' && m === 'GET') return json(res, get(K(C, 'templates'), []));
   if (p === '/api/templates' && m === 'POST') {
-    const b = await readBody(req); const list = get('templates', []);
+    const b = await readBody(req); const list = get(K(C, 'templates'), []);
     const t = { id: uid(6), name: clean(b.name, 60) || 'Шаблон', at: Date.now(), data: b.data && typeof b.data === 'object' ? b.data : {} };
-    list.push(t); set('templates', list); return json(res, t);
+    list.push(t); set(K(C, 'templates'), list); return json(res, t);
   }
-  if ((mm = /^\/api\/templates\/([\w-]+)$/.exec(p)) && m === 'DELETE') { set('templates', get('templates', []).filter(t => t.id !== mm[1])); return json(res, { ok: true }); }
+  if ((mm = /^\/api\/templates\/([\w-]+)$/.exec(p)) && m === 'DELETE') { set(K(C, 'templates'), get(K(C, 'templates'), []).filter(t => t.id !== mm[1])); return json(res, { ok: true }); }
   if ((mm = /^\/api\/templates\/([\w-]+)\/apply$/.exec(p)) && m === 'POST') {
-    const t = get('templates', []).find(x => x.id === mm[1]); if (!t) return json(res, { error: 'Шаблон не найден' }, 404);
-    const b = await readBody(req), ids = b.table === 'all' ? tables().map(x => x.id) : [b.table].filter(x => tableById(x));
+    const t = get(K(C, 'templates'), []).find(x => x.id === mm[1]); if (!t) return json(res, { error: 'Шаблон не найден' }, 404);
+    const b = await readBody(req), mine = tablesOf(C).map(x => x.id), ids = b.table === 'all' ? mine : [b.table].filter(x => mine.includes(x));
     const busy = [];
     for (const id of ids) {
       const L = liveOf(id), st = Object.assign({}, L.state || {}), d = t.data, playing = Array.isArray(st.log) && st.log.length > 0;
@@ -353,8 +467,8 @@ async function api(req, res, url) {
     }
     return json(res, { ok: true, applied: ids.length, busy });
   }
-  if (p === '/api/bracket' && m === 'PUT') { const b = await readBody(req); const br = propagate(cleanBracket(b)); set('bracket', br); return json(res, br); }
-  if (p === '/api/bracket' && m === 'DELETE') { del('bracket'); return json(res, { ok: true }); }
+  if (p === '/api/bracket' && m === 'PUT') { const b = await readBody(req); const br = propagate(cleanBracket(b)); set(K(C, 'bracket'), br); return json(res, br); }
+  if (p === '/api/bracket' && m === 'DELETE') { del(K(C, 'bracket')); return json(res, { ok: true }); }
   if (p === '/api/media' && m === 'POST') {
     const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     if (!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm))$/.test(type)) return json(res, { error: 'Нужна картинка (JPG, PNG, WebP, GIF) или видео (MP4, WebM)' }, 400);
@@ -366,30 +480,31 @@ async function api(req, res, url) {
 
   // tables
   if (p === '/api/tables' && m === 'GET') {
-    return json(res, tables().map(t => { const L = liveOf(t.id), s = L.state; return { ...t, live: s ? { title: s.title, players: (s.players || []).map(x => ({ name: x.name, frames: x.frames, balls: x.balls })), mode: s.mode } : null }; }));
+    return json(res, tablesOf(C).map(t => { const L = liveOf(t.id), s = L.state; return { ...t, live: s ? { title: s.title, players: (s.players || []).map(x => ({ name: x.name, frames: x.frames, balls: x.balls })), mode: s.mode } : null }; }));
   }
   if (p === '/api/tables' && m === 'POST') {
-    const b = await readBody(req); const list = tables();
-    const t = { id: uid(6).toLowerCase(), name: clean(b.name) || ('Стол ' + (list.length + 1)), createdAt: Date.now() };
-    list.push(t); set('tables', list); return json(res, t);
+    if (!admin) return json(res, { error: 'Столы добавляет администратор' }, 403);
+    const b = await readBody(req); const list = tablesOf(C);
+    const t = { id: newTableId(), name: clean(b.name) || ('Стол ' + (list.length + 1)), createdAt: Date.now() };
+    list.push(t); setTables(C, list); return json(res, t);
   }
   if ((mm = /^\/api\/tables\/([\w-]+)$/.exec(p))) {
-    const list = tables(), i = list.findIndex(t => t.id === mm[1]);
+    const list = tablesOf(C), i = list.findIndex(t => t.id === mm[1]);
     if (i < 0) return json(res, { error: 'Стол не найден' }, 404);
-    if (m === 'PATCH') { const b = await readBody(req); list[i].name = clean(b.name) || list[i].name; set('tables', list); return json(res, list[i]); }
-    if (m === 'DELETE') { list.splice(i, 1); set('tables', list); del('state:' + mm[1]); live.delete(mm[1]); return json(res, { ok: true }); }
+    if (m === 'PATCH') { const b = await readBody(req); list[i].name = clean(b.name) || list[i].name; setTables(C, list); return json(res, list[i]); }
+    if (m === 'DELETE') { if (!admin) return json(res, { error: 'Столы удаляет администратор' }, 403); list.splice(i, 1); setTables(C, list); del('state:' + mm[1]); live.delete(mm[1]); return json(res, { ok: true }); }
   }
 
   // players
-  if (p === '/api/players' && m === 'GET') return json(res, get('players', []));
+  if (p === '/api/players' && m === 'GET') return json(res, get(K(C, 'players'), []));
   if (p === '/api/players' && m === 'POST') {
-    const b = await readBody(req); const list = get('players', []);
+    const b = await readBody(req); const list = get(K(C, 'players'), []);
     const pl = { id: uid(6), name: clean(b.name) || 'Игрок', photoId: b.photo ? savePhoto(b.photo) : null, bodyId: b.body ? savePhoto(b.body) : null, note: clean(b.note, 120) };
     setInfo(pl, b);
-    list.push(pl); list.sort((a, b2) => a.name.localeCompare(b2.name, 'ru')); set('players', list); return json(res, pl);
+    list.push(pl); list.sort((a, b2) => a.name.localeCompare(b2.name, 'ru')); set(K(C, 'players'), list); return json(res, pl);
   }
   if ((mm = /^\/api\/players\/([\w-]+)$/.exec(p))) {
-    const list = get('players', []), i = list.findIndex(x => x.id === mm[1]);
+    const list = get(K(C, 'players'), []), i = list.findIndex(x => x.id === mm[1]);
     if (i < 0) return json(res, { error: 'Игрок не найден' }, 404);
     if (m === 'PATCH') {
       const b = await readBody(req);
@@ -403,9 +518,9 @@ async function api(req, res, url) {
       if (b.body) { const old = list[i].bodyId; const id = savePhoto(b.body); if (id) { list[i].bodyId = id; if (old) del('photo:' + old); } }
       if (b.body === '') list[i].bodyId = null;
       setInfo(list[i], b);
-      list.sort((a, b2) => a.name.localeCompare(b2.name, 'ru')); set('players', list); return json(res, list.find(x => x.id === mm[1]));
+      list.sort((a, b2) => a.name.localeCompare(b2.name, 'ru')); set(K(C, 'players'), list); return json(res, list.find(x => x.id === mm[1]));
     }
-    if (m === 'DELETE') { list.splice(i, 1); set('players', list); return json(res, { ok: true }); }
+    if (m === 'DELETE') { list.splice(i, 1); set(K(C, 'players'), list); return json(res, { ok: true }); }
   }
   if (p === '/api/photo' && m === 'POST') {
     const b = await readBody(req); const id = savePhoto(b.photo);
@@ -413,23 +528,25 @@ async function api(req, res, url) {
   }
 
   // matches
-  if (p === '/api/matches' && m === 'GET') return json(res, get('matches', []));
+  if (p === '/api/matches' && m === 'GET') return json(res, get(K(C, 'matches'), []));
   if (p === '/api/matches' && m === 'POST') {
     const b = await readBody(req);
+    if (!tableById(b.table) || !canTable(req, b.table)) return json(res, { error: 'Стол не найден' }, 404);
     const st = b.state || liveOf(b.table).state; if (!st) return json(res, { error: 'Нет данных матча' }, 400);
-    const mt = matchFrom(b.table, st); const list = get('matches', []); list.unshift(mt);
+    const MC = tableClub.get(b.table) || C;
+    const mt = matchFrom(b.table, st); const list = get(K(MC, 'matches'), []); list.unshift(mt);
     try { bracketResult(mt); } catch (e) { console.error('bracket', e.message); }
     if (list.length > 10000) list.length = 10000;
-    set('matches', list); return json(res, mt);
+    set(K(MC, 'matches'), list); return json(res, mt);
   }
   if ((mm = /^\/api\/matches\/([\w-]+)$/.exec(p)) && m === 'DELETE') {
-    const list = get('matches', []).filter(x => x.id !== mm[1]); set('matches', list); return json(res, { ok: true });
+    const list = get(K(C, 'matches'), []).filter(x => x.id !== mm[1]); set(K(C, 'matches'), list); return json(res, { ok: true });
   }
   if (p === '/api/matches.csv') {
     const rows = [['Дата', 'Стол', 'Турнир', 'Стадия', 'Игрок 1', 'Партии 1', 'Игрок 2', 'Партии 2', 'Победитель',
       'Забито 1', 'Чужих 1', 'Своих 1', 'Случайных 1', 'Серия 1', 'Атаки 1', 'Отыгрыши 1', 'Фолы 1', 'Разбой 1',
       'Забито 2', 'Чужих 2', 'Своих 2', 'Случайных 2', 'Серия 2', 'Атаки 2', 'Отыгрыши 2', 'Фолы 2', 'Разбой 2']];
-    for (const x of get('matches', [])) {
+    for (const x of get(K(C, 'matches'), [])) {
       const [a, b] = x.players; const d = new Date(x.at);
       const st = q => [q.foreign + q.own + (q.luck || 0), q.foreign, q.own, q.luck || 0, q.best, q.attacks, q.safeties, q.fouls, (q.breaksOk || 0) + '/' + (q.breaks || 0)];
       rows.push([d.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' }), x.tableName, x.title, x.subtitle, a.name, a.frames, b.name, b.frames, x.winner >= 0 ? x.players[x.winner].name : '', ...st(a), ...st(b)]);
@@ -439,6 +556,7 @@ async function api(req, res, url) {
   }
 
   // backup / restore
+  if ((p === '/api/backup' || p === '/api/restore') && !admin) return noAdmin();
   if (p === '/api/backup' && m === 'GET') {
     return send(res, 200, JSON.stringify({ app: 'piramida-tablo', at: Date.now(), data: mem }), 'application/json; charset=utf-8',
       { 'Content-Disposition': `attachment; filename="tablo-backup-${new Date().toISOString().slice(0, 10)}.json"` });
@@ -448,7 +566,7 @@ async function api(req, res, url) {
     if (!b || b.app !== 'piramida-tablo' || typeof b.data !== 'object') return json(res, { error: 'Это не файл резервной копии табло' }, 400);
     for (const k of Object.keys(mem)) if (!(k in b.data)) del(k);
     for (const [k, v] of Object.entries(b.data)) set(k, v);
-    live.clear(); return json(res, { ok: true });
+    live.clear(); ensureClubs(); return json(res, { ok: true });
   }
   json(res, { error: 'not found' }, 404);
 }
@@ -489,7 +607,14 @@ const server = http.createServer(async (req, res) => {
     if ((mm = /^\/v\/([\w-]+)$/.exec(p))) return serveFile(res, 'vote.html');    // голосование зрителей с телефона
     if ((mm = /^\/t\/([\w-]+)$/.exec(p))) {
       if (!authed(req)) return send(res, 302, '', 'text/plain', { Location: '/login?next=' + encodeURIComponent(p) });
+      if (!canTable(req, mm[1])) return send(res, 302, '', 'text/plain', { Location: '/' });
+      // администратор открыл стол клуба — игроки, шаблоны и история на пульте берутся из этого клуба
+      if (isAdmin(req) && tableClub.get(mm[1]) && tableClub.get(mm[1]) !== clubOf(req)) res.setHeader('Set-Cookie', `as=${tableClub.get(mm[1])}; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 60}`);
       return serveFile(res, 'control.html');
+    }
+    if (p === '/admin') {
+      if (!isAdmin(req)) return send(res, 302, '', 'text/plain', { Location: '/login?next=/admin' });
+      return serveFile(res, 'admin.html');
     }
     if (p === '/') {
       if (!authed(req)) return send(res, 302, '', 'text/plain', { Location: '/login' });
@@ -511,7 +636,7 @@ server.on('upgrade', (req, socket, head) => {
   const id = url.searchParams.get('table') || '';
   if (!tableById(id)) return socket.destroy();
   wss.handleUpgrade(req, socket, head, ws => {
-    ws.table = id; ws.canWrite = authed(req); ws.alive = true;
+    ws.table = id; ws.canWrite = canTable(req, id); ws.alive = true;
     ws.role = ['o', 'side', 'k', 't', 'v'].includes(url.searchParams.get('role')) ? url.searchParams.get('role') : 'o';
     clients.add(ws);
     ws.send(JSON.stringify(snapshot(id)));
@@ -538,8 +663,15 @@ function presence(id) {
 }
 setInterval(() => { for (const c of clients) { if (!c.alive) { c.terminate(); clients.delete(c); presence(c.table); continue; } c.alive = false; try { c.ping(); } catch (e) {} } }, 25000);
 
+// первый клуб — ваш: все прежние данные остаются его данными, тариф бессрочный
+function ensureClubs() {
+  const list = clubs();
+  if (!list.some(c => c.id === MAIN)) { list.unshift({ id: MAIN, name: 'Мой клуб', tz: 'Europe/Moscow', forever: true, created: Date.now() }); set('clubs', list); }
+  indexTables();
+}
 store.ready.then(() => {
   if (!get('tables', []).length) set('tables', [{ id: 'stol1', name: 'Стол 1', createdAt: Date.now() }]);
+  ensureClubs();
   server.listen(PORT, '0.0.0.0', () => console.log(`Табло запущено на порту ${PORT}, хранилище: ${store.kind}${process.env.ADMIN_PASSWORD ? '' : ' (ВНИМАНИЕ: пароль по умолчанию «admin» — задайте ADMIN_PASSWORD)'}`));
 }).catch(e => { console.error('Не удалось подключиться к хранилищу:', e); process.exit(1); });
 

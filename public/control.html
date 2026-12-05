@@ -1375,7 +1375,7 @@ let BR=null, brT=0;
 const normN=s=>String(s||'').toLowerCase().replace(/ё/g,'е').replace(/\s*\/\s*/g,'/').replace(/\s+/g,' ').trim();
 function loadBracket(){
   brT=Date.now();
-  return fetch('/api/bracket',{cache:'no-store'}).then(r=>r.json()).then(j=>{ BR=j; if(S) renderAll(); fillBrPick(); }).catch(()=>{});
+  return fetch('/api/bracket?t='+encodeURIComponent(TABLE),{cache:'no-store'}).then(r=>r.json()).then(j=>{ BR=j; if(S) renderAll(); fillBrPick(); }).catch(()=>{});
 }
 function bWin(m){ if(m.xa&&m.b&&!m.xb) return 1; if(m.xb&&m.a&&!m.xa) return 0; if(!m.a||!m.b) return null;
   if(/тп/i.test(m.ta||'')&&!/тп/i.test(m.tb||'')) return 1; if(/тп/i.test(m.tb||'')&&!/тп/i.test(m.ta||'')) return 0;

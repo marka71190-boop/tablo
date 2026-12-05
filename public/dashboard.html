@@ -78,13 +78,14 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
 .editing .edit{display:flex}
 input[type=file].in{padding:8px;font-size:14px}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.mh{grid-template-columns:1fr auto}.mh .md{grid-column:span 2}}
+body.club #addTable,body.club [data-tab=settings]{display:none!important} /* клуб: столы и резервные копии ведёт администратор */
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1><b>●</b> Табло · Пирамида</h1>
-    <button class="btn s sm" id="logout">Выйти</button>
+    <h1><b>●</b> Табло · Пирамида <span id="clubName" style="color:#c9a14a;font-size:.7em;letter-spacing:1px"></span></h1>
+    <span style="display:flex;gap:8px"><a class="btn s sm" id="toAdmin" href="/admin" hidden>Админка</a><button class="btn s sm" id="logout">Выйти</button></span>
   </header>
   <div id="warns"></div>
   <nav class="tabs">
@@ -186,6 +187,7 @@ function resizePhoto(file,max=1000){
     r.onerror=no; r.readAsDataURL(file);
   });
 }
+let ME=null;
 const photoUrl=id=>id?'/photos/'+id+'.jpg':'';
 const COUNTRIES=[['ru','Россия'],['ab','Абхазия'],['by','Беларусь'],['kz','Казахстан'],['ua','Украина'],['uz','Узбекистан'],['kg','Киргизия'],['tj','Таджикистан'],['am','Армения'],['az','Азербайджан'],['ge','Грузия'],['md','Молдова'],['lv','Латвия'],['lt','Литва'],['ee','Эстония'],['fi','Финляндия'],['de','Германия'],['none','— без флага —']];
 const INFO=[['city','Город'],['age','Возраст'],['height','Рост'],['rank','Звание'],['club','Клуб'],['cue','Кий']];
@@ -227,7 +229,7 @@ async function loadTables(){
         <a class="btn" href="/t/${t.id}">Открыть пульт</a>
         <button class="btn s" data-copy="${location.origin}/o/${t.id}">Ссылка для OBS</button>
         <button class="btn s sm" data-ren="${t.id}">✎</button>
-        <button class="btn d sm" data-del="${t.id}">Удалить</button>
+        ${ME&&!ME.admin?'':`<button class="btn d sm" data-del="${t.id}">Удалить</button>`}
       </div>
       <div class="edit"><input class="in" value="${esc(t.name)}" style="flex:1"><button class="btn g sm" data-save="${t.id}">Сохранить</button></div>
     </div>`}).join(''):'<div class="empty">Столов пока нет — добавьте первый.</div>';
@@ -334,10 +336,15 @@ $('history').onclick=async e=>{
 
 /* ---------- settings ---------- */
 async function loadMe(){
-  const me=await api('/api/me'); let w='';
+  const me=await api('/api/me'); let w=''; ME=me;
+  $('clubName').textContent=me.club?'· '+me.club.name:''; $('toAdmin').hidden=!me.admin;
+  document.body.classList.toggle('club',!me.admin);
+  if(me.admin&&me.club&&me.club.id!=='main') w+=`<div class="warn">Вы в клубе <b>${esc(me.club.name)}</b> как администратор. <a href="#" id="backMain" style="color:#c9a14a">Вернуться в свой клуб</a></div>`;
   if(me.defaultPassword) w+='<div class="warn"><b>Пароль по умолчанию «admin».</b> Задайте свой пароль в переменной окружения ADMIN_PASSWORD в настройках приложения Timeweb.</div>';
   if(me.storage!=='postgres') w+='<div class="warn"><b>База данных не подключена.</b> Timeweb удаляет файлы при каждом новом деплое, поэтому игроки и история пропадут при обновлении сайта. Подключите PostgreSQL (переменная DATABASE_URL) или скачивайте резервную копию в «Настройках».</div>';
+  if(!me.admin){ $('warns').innerHTML=w; return; }
   $('warns').innerHTML=w;
+  const bm=$('backMain'); if(bm) bm.onclick=async e=>{ e.preventDefault(); await api('/api/admin/as',{method:'POST',body:{club:'main'}}); location.reload(); };
   $('storageInfo').innerHTML=me.storage==='postgres'?'Данные хранятся в базе PostgreSQL — они сохраняются при обновлениях сайта.':'Данные хранятся в файле на сервере. Подключите PostgreSQL, чтобы они не пропадали при обновлении.';
 }
 $('restore').onchange=async e=>{
