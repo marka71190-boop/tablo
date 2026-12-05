@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Админка · Табло</title>
+<link href="/fonts/fonts.css" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Roboto Condensed',system-ui,sans-serif;background:#070b16;color:#e9edf5;min-height:100vh}
+button,input,select{font:inherit}
+button{cursor:pointer}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 14px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+h1{font:600 24px Oswald;text-transform:uppercase;letter-spacing:2px}
+h1 b{color:#e4002b}
+h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;color:#aab4cb}
+.card{background:#0e1527;border:1px solid #1d2742;border-radius:14px;padding:16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.grid .card{margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.in{background:#070b16;border:1px solid #26314f;color:#fff;border-radius:10px;padding:11px 12px;font-size:16px;min-width:0;width:100%}
+.btn{border:0;border-radius:10px;padding:11px 16px;font-weight:600;font-size:15px;color:#fff;background:#e4002b;text-decoration:none;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn.g{background:#11793f}.btn.s{background:#141d33;border:1px solid #26314f;color:#e9edf5}.btn.d{background:#3a0b16;border:1px solid #8a1426;color:#ffb3bd}
+.btn.sm{padding:8px 12px;font-size:14px}
+.form{display:grid;grid-template-columns:repeat(5,1fr) auto;gap:8px;align-items:end}
+.form label,.ef label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#aab4cb;min-width:0}
+.cn{font:600 22px Oswald;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tag{font:500 12px 'Roboto Condensed';letter-spacing:1px;text-transform:uppercase;background:#2c2510;color:#f1d58a;border:1px solid #c9a14a;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.meta{color:#8590aa;font-size:14px;margin:6px 0 12px;line-height:1.5}
+.meta b{color:#e9edf5;font-weight:600}
+.ef{display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.editing .ef{display:grid}
+.ef .w2{grid-column:span 2}
+.muted{color:#8590aa;font-size:14px;line-height:1.5}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(30px);opacity:0;background:#11793f;color:#fff;padding:12px 20px;border-radius:12px;font-weight:600;transition:.3s;z-index:9;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%)}.toast.err{background:#8a1426}
+.cts{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end}
+.cts label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#aab4cb}
+@media(max-width:900px){.form{grid-template-columns:1fr 1fr}.form .btn{grid-column:span 2}.cts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><b>●</b> Админка</h1>
+    <span class="row"><a class="btn s sm" href="#" id="toMain">← Мой клуб</a><button class="btn s sm" id="logout">Выйти</button></span>
+  </header>
+
+  <div class="card">
+    <h3>Новый клуб</h3>
+    <form class="form" id="add">
+      <label>Название<input class="in" name="name" placeholder="Бильярдный клуб «Пирамида»" required></label>
+      <label>Логин<input class="in" name="login" placeholder="piramida" autocapitalize="off" spellcheck="false" required></label>
+      <label>Пароль<input class="in" name="password" placeholder="от 6 символов" required></label>
+      <label>Часовой пояс<select class="in" name="tz"></select></label>
+      <label>Столов<input class="in" name="tables" type="number" min="0" max="20" value="1"></label>
+      <button class="btn g">+ Создать</button>
+    </form>
+    <p class="muted" style="margin-top:8px">Клуб входит на этот же сайт по своему логину и паролю и видит только свои столы, игроков и историю.</p>
+  </div>
+
+  <div class="grid" id="clubs"></div>
+
+  <div class="card" style="margin-top:12px">
+    <h3>Контакты для кнопки «Продлить»</h3>
+    <p class="muted" style="margin-bottom:10px">Показываются клубу, когда оплаченные дни закончились. Пустые поля не показываются.</p>
+    <form class="cts" id="cts">
+      <label>Telegram (ник или ссылка)<input class="in" name="tg" placeholder="@username"></label>
+      <label>WhatsApp (номер)<input class="in" name="wa" placeholder="+7 900 000-00-00"></label>
+      <label>Телефон<input class="in" name="phone" placeholder="+7 900 000-00-00"></label>
+      <button class="btn g">Сохранить</button>
+    </form>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t,err){const e=$('toast');e.textContent=t;e.classList.toggle('err',!!err);e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)}
+async function api(url,opt={}){
+  const r=await fetch(url,{...opt,headers:{'Content-Type':'application/json'},body:opt.body?JSON.stringify(opt.body):undefined});
+  if(r.status===401){ location.href='/login?next=/admin'; throw 0; }
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){ toast(j.error||'Ошибка',true); throw j; }
+  return j;
+}
+function confirmBtn(btn,fn,txt='Точно?'){
+  if(btn._arm){ btn._arm=false; fn(); return; }
+  const old=btn.textContent; btn._arm=true; btn.textContent=txt;
+  setTimeout(()=>{ btn._arm=false; btn.textContent=old; },2500);
+}
+const TZ=[['Europe/Kaliningrad','Калининград (МСК−1)'],['Europe/Moscow','Москва (МСК)'],['Europe/Samara','Самара (МСК+1)'],['Asia/Yekaterinburg','Екатеринбург (МСК+2)'],['Asia/Omsk','Омск (МСК+3)'],['Asia/Novosibirsk','Новосибирск (МСК+4)'],['Asia/Krasnoyarsk','Красноярск (МСК+4)'],['Asia/Irkutsk','Иркутск (МСК+5)'],['Asia/Yakutsk','Якутск (МСК+6)'],['Asia/Vladivostok','Владивосток (МСК+7)'],['Asia/Magadan','Магадан (МСК+8)'],['Asia/Kamchatka','Камчатка (МСК+9)'],['Europe/Minsk','Минск'],['Asia/Almaty','Алматы'],['Asia/Tashkent','Ташкент']];
+const tzOpts=v=>TZ.map(([k,n])=>`<option value="${k}" ${k===v?'selected':''}>${n}</option>`).join('');
+const tzName=v=>(TZ.find(x=>x[0]===v)||[v,v])[1];
+document.querySelector('#add [name=tz]').innerHTML=tzOpts('Europe/Moscow');
+
+let CLUBS=[];
+async function load(){
+  CLUBS=await api('/api/admin/clubs');
+  $('clubs').innerHTML=CLUBS.map(c=>`<div class="card" data-id="${c.id}">
+    <div class="cn"><span>${esc(c.name)}</span>${c.forever?'<span class="tag">ваш клуб · бессрочно</span>':''}</div>
+    <div class="meta">Логин: <b>${c.login?esc(c.login):'— (вход только через админку)'}</b><br>Часовой пояс: <b>${esc(tzName(c.tz))}</b> · столов: <b>${c.tables}</b></div>
+    <div class="row">
+      <button class="btn sm" data-as="${c.id}">Войти в клуб</button>
+      <button class="btn s sm" data-ed>✎ Изменить</button>
+      <button class="btn s sm" data-tb="${c.id}">+ Стол</button>
+      ${c.forever?'':`<button class="btn d sm" data-del="${c.id}">Удалить</button>`}
+    </div>
+    <div class="ef">
+      <label class="w2">Название<input class="in" name="name" value="${esc(c.name)}"></label>
+      <label>Логин<input class="in" name="login" value="${esc(c.login)}" autocapitalize="off" spellcheck="false" placeholder="${c.forever?'можно оставить пустым':''}"></label>
+      <label>Новый пароль<input class="in" name="password" placeholder="не менять"></label>
+      <label class="w2">Часовой пояс<select class="in" name="tz">${tzOpts(c.tz)}</select></label>
+      <div class="row w2"><button class="btn g sm" data-save="${c.id}">Сохранить</button><span class="muted">Смена логина или пароля выкидывает клуб из всех открытых сессий.</span></div>
+    </div>
+  </div>`).join('');
+}
+$('add').onsubmit=async e=>{ e.preventDefault(); const f=e.target, b=Object.fromEntries(new FormData(f));
+  await api('/api/admin/clubs',{method:'POST',body:b}); f.reset(); f.tz.value='Europe/Moscow'; f.tables.value=1; toast('Клуб создан'); load(); };
+$('clubs').onclick=async e=>{
+  const b=e.target.closest('button'); if(!b) return; const card=b.closest('[data-id]');
+  if(b.dataset.as){ await api('/api/admin/as',{method:'POST',body:{club:b.dataset.as}}); location.href='/'; }
+  if(b.dataset.ed!=null) card.classList.toggle('editing');
+  if(b.dataset.tb){ await api(`/api/admin/clubs/${b.dataset.tb}/tables`,{method:'POST',body:{}}); toast('Стол добавлен'); load(); }
+  if(b.dataset.save){ const g=n=>card.querySelector(`[name=${n}]`).value, body={name:g('name'),login:g('login'),tz:g('tz')}; if(g('password')) body.password=g('password');
+    await api('/api/admin/clubs/'+b.dataset.save,{method:'PATCH',body}); toast('Сохранено'); load(); }
+  if(b.dataset.del) confirmBtn(b,async()=>{ await api('/api/admin/clubs/'+b.dataset.del,{method:'DELETE'}); toast('Клуб удалён'); load(); },'Удалить клуб и все его данные?');
+};
+async function loadCts(){ const s=await api('/api/admin/settings'); const f=$('cts'); ['tg','wa','phone'].forEach(k=>f[k].value=s[k]||''); }
+$('cts').onsubmit=async e=>{ e.preventDefault(); await api('/api/admin/settings',{method:'PUT',body:Object.fromEntries(new FormData(e.target))}); toast('Контакты сохранены'); };
+$('toMain').onclick=async e=>{ e.preventDefault(); await api('/api/admin/as',{method:'POST',body:{club:'main'}}); location.href='/'; };
+$('logout').onclick=async()=>{ await fetch('/api/logout'); location.href='/login'; };
+load(); loadCts();
+</script>
+</body>
+</html>
