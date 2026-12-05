@@ -280,7 +280,7 @@ function putState(id, state, el, from) {
 
 /* ===================== matches ===================== */
 const STAT_KEYS = ['frames', 'balls', 'foreign', 'own', 'luck', 'best', 'attacks', 'safeties', 'safFail', 'fouls', 'time', 'shots', 'breaks', 'breaksOk', 'fpts'];
-function matchFrom(tableId, st) {
+function matchFrom(tableId, st, rs) {
   const t = tableById(tableId) || { name: '' };
   const players = (st.players || []).slice(0, 2).map(p => {
     const o = { name: clean(p.name), playerId: p.playerId || null, photoId: ((/\/photos\/([\w-]+)\.jpg/.exec(p.photo || '') || [])[1]) || null };
@@ -296,7 +296,16 @@ function matchFrom(tableId, st) {
     const a = players[0].frames - (+st.fs.sc[0] || 0), b = players[1].frames - (+st.fs.sc[1] || 0);
     if (a || b) parts.push({ a, b, k: st.rk === 'cut' ? 'cut' : 'full' });
   }
-  return { id: uid(8), at: Date.now(), tableId, tableName: t.name, title: clean(st.title, 120), subtitle: clean(st.subtitle, 120), raceTo: race, players, winner, game: long ? 'long' : 'classic', parts };
+  // матч на время: победителя решил оператор (или буллиты) — берём из пульта
+  let tm = 0, so = null;
+  if (rs && +rs.tm > 0) {
+    tm = Math.min(600, Math.round(+rs.tm));
+    if (rs.w === 0 || rs.w === 1) winner = rs.w;
+    if (Array.isArray(rs.so) && rs.so.length === 2) so = rs.so.map(v => Math.max(0, Math.min(99, +v || 0)));
+  }
+  const o = { id: uid(8), at: Date.now(), tableId, tableName: t.name, title: clean(st.title, 120), subtitle: clean(st.subtitle, 120), raceTo: race, players, winner, game: long ? 'long' : 'classic', parts };
+  if (tm) { o.tm = tm; if (so) o.so = so; }
+  return o;
 }
 function csvEscape(v) { v = String(v == null ? '' : v); return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 
@@ -622,7 +631,7 @@ async function api(req, res, url) {
     const tr = tierOf(b.table); if (tr !== 'pro' && tr !== 'ultra') return json(res, { error: tr ? 'История матчей — в тарифе PRO' : 'Подписка закончилась' }, 402);
     const st = b.state || liveOf(b.table).state; if (!st) return json(res, { error: 'Нет данных матча' }, 400);
     const MC = tableClub.get(b.table) || C;
-    const mt = matchFrom(b.table, st); const list = get(K(MC, 'matches'), []); list.unshift(mt);
+    const mt = matchFrom(b.table, st, b.res); const list = get(K(MC, 'matches'), []); list.unshift(mt);
     try { bracketResult(mt); } catch (e) { console.error('bracket', e.message); }
     if (list.length > 10000) list.length = 10000;
     set(K(MC, 'matches'), list); return json(res, mt);
