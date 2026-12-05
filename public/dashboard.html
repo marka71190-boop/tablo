@@ -78,6 +78,9 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
 .editing .edit{display:flex}
 input[type=file].in{padding:8px;font-size:14px}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.mh{grid-template-columns:1fr auto}.mh .md{grid-column:span 2}}
+.plan{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0 4px}
+.pb{font:600 12px 'Roboto Condensed';letter-spacing:1px;text-transform:uppercase;border-radius:6px;padding:3px 8px;border:1px solid #c9a14a;color:#f1d58a;background:#2c2510}
+.pb.basic{border-color:#4b5672;color:#cfd6e6;background:#141d33}.pb.none{border-color:#8a1426;color:#ffb3bd;background:#3a0b16}
 body.club #addTable,body.club [data-tab=settings]{display:none!important} /* клуб: столы и резервные копии ведёт администратор */
 </style>
 </head>
@@ -218,12 +221,19 @@ document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button'); 
 
 /* ---------- tables ---------- */
 let TABLES=[];
+const TN={basic:'BASIC',pro:'PRO',ultra:'ULTRA'};
+const dm=d=>{ const [y,m,dd]=d.split('-'); return `${+dd}.${m}`; };
+function planHTML(t){ const p=t.plan||{};
+  if(p.forever) return '<div class="plan"><span class="pb ultra">ULTRA · бессрочно</span></div>';
+  const nx=(t.next||[]).filter(x=>x.date!==p.day);
+  return `<div class="plan"><span class="pb ${p.tier||'none'}">${p.tier?'Сегодня: '+TN[p.tier]:'Сегодня не оплачено'}</span>${nx.length?`<span class="muted">Дальше: ${nx.slice(0,6).map(x=>`${dm(x.date)} ${TN[x.tier]}`).join(' · ')}${nx.length>6?' …':''}</span>`:''}</div>`; }
 async function loadTables(){
   TABLES=await api('/api/tables');
   $('tables').innerHTML=TABLES.length?TABLES.map(t=>{
     const L=t.live, a=L&&L.players[0]||{}, b=L&&L.players[1]||{};
     return `<div class="card" data-id="${t.id}">
       <div class="tname"><span>${esc(t.name)}</span><span class="muted">${L?esc(L.title||''):'нет матча'}</span></div>
+      ${planHTML(t)}
       <div class="live"><div class="n">${esc(a.name||'—')}</div><div class="sc">${a.frames??0}<i>:</i>${b.frames??0}</div><div class="n r">${esc(b.name||'—')}</div></div>
       <div class="row">
         <a class="btn" href="/t/${t.id}">Открыть пульт</a>
