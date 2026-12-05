@@ -198,6 +198,17 @@ button{font:inherit;cursor:pointer}
 .fh{display:flex;flex-direction:column;align-items:center;padding:0 9px;font:600 24px/1.05 Oswald;color:#cfc6ad;font-variant-numeric:tabular-nums}
 .fh+.fh{border-left:1px solid rgba(201,161,74,.2)}
 .fh small{font:500 12px Oswald;color:#8a836f;letter-spacing:1px}
+/* ---------- буллиты (вкладка над плашкой по центру) ---------- */
+.sotab{position:absolute;left:50%;bottom:100%;display:flex;align-items:center;gap:16px;padding:8px 18px 10px;background:var(--panel);border-radius:12px 12px 0 0;border-top:3px solid var(--g);
+  transform:translate(-50%,100%);transition:transform .7s cubic-bezier(.16,1,.3,1);z-index:-1}
+.on .sotab.has{transform:translate(-50%,0)}
+.sotab .l{font:600 20px Oswald;letter-spacing:2px;color:var(--g);text-transform:uppercase}
+.sotab .rw{display:flex;align-items:center;gap:7px;font:500 19px Oswald;color:#cfc6ad;height:30px}
+.sotab .rw span{min-width:120px;white-space:nowrap}.sotab .rw.nx span{color:#fff}.sotab .rw.nx span::before{content:'● ';color:var(--g)}
+.sotab .rw b{font:600 26px Oswald;color:#f1ead6;min-width:30px;text-align:right}
+.sotab i{width:20px;height:20px;border-radius:50%;border:2px solid #5d5a50;box-sizing:border-box}
+.sotab i.y{background:#3ccf6e;border-color:#3ccf6e}.sotab i.n{background:#e5483e;border-color:#e5483e}
+.tup{color:#ff5a4f!important;animation:pulse 1s infinite}
 .fh b{font-weight:600}.fh b.w{color:var(--g)}
 .fh.new{animation:pop .7s cubic-bezier(.16,1,.3,1)}
 
@@ -563,6 +574,12 @@ body.simple #cMcl{font:600 30px Oswald;color:#fff}
 body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:has(#sndOn),body.basic #cExt,body.basic #cClk2,body.basic #cPause,body.basic .thint,body.basic #cMcl{display:none}
 .c-dlg{display:none;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);place-items:center;padding:20px}
 .c-dlg>div{display:grid;gap:12px;width:100%;max-width:420px;background:#0e1527;border:1px solid #c9a14a;border-radius:16px;padding:18px}
+.tmrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font:500 17px 'Roboto Condensed'}
+.tmrow b{font:600 24px Oswald;color:#fff;font-variant-numeric:tabular-nums}
+.sorow{display:grid;grid-template-columns:minmax(90px,1fr) auto 90px 90px;gap:8px;align-items:center;margin-top:10px}
+.sorow.nx .son{color:#c9a14a}.sorow.nx .son::before{content:'● '}
+.sorow .ab{min-height:46px}.soc{display:flex;gap:5px;flex-wrap:wrap}.soc i{width:18px;height:18px;border-radius:50%;border:2px solid #4a5570;box-sizing:border-box}
+.soc i.y{background:#3ccf6e;border-color:#3ccf6e}.soc i.n{background:#e5483e;border-color:#e5483e}
 .c-dlg b{font:600 20px Oswald;text-transform:uppercase;text-align:center}.c-dlg .ab{min-height:70px;font-size:20px;grid-column:auto}
 .c-bot{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .c-bot button{min-height:54px;border-radius:12px;border:1px solid #26314f;background:#141d33;color:#e9edf5;font:600 15px 'Roboto Condensed';text-transform:uppercase}
@@ -582,6 +599,7 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
 <div id="ovWrap"></div>
 <div id="comm"></div>
 <div id="lockDlg" class="c-dlg"><div><b>Подписка закончилась</b><span id="lockTxt" style="text-align:center;color:#aab4cb;line-height:1.45"></span><div id="lockBtns" style="display:grid;gap:8px"></div><a href="/" class="ab miss" style="min-height:50px;display:grid;place-items:center;text-decoration:none;font-size:16px">← Все столы</a></div></div>
+<div id="tmDlg" class="c-dlg"><div id="tmDlgIn"></div></div>
 <div id="cRackDlg" class="c-dlg"><div><b id="rkTitle">Какую пирамиду ставим?</b><span id="rkSub" style="text-align:center;color:#aab4cb"></span><button class="ab frame" data-crk="cut">Неполная (14 шаров + 2 на столе)<small>без разбоя — серия продолжается</small></button><button class="ab frame" data-crk="full">Полная (15 шаров + биток)<small>разбой, биток с руки из «дома»</small></button><button class="ab miss" data-crk="x">Позже</button></div></div>
 <div id="cmp">
   <div class="c-top"><button class="modebtn" id="toFull">☰ Полный</button><select id="cScr"></select><span class="net" id="net2">…</span></div>
@@ -661,7 +679,7 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
           <button class="sm" id="resetClk" title="Сбросить таймер удара">↺</button>
         </div>
         <div class="row2">
-          <span class="lbl">Матч</span><span class="mcl" id="mClock">0:00</span>
+          <span class="lbl" id="mLbl">Матч</span><span class="mcl" id="mClock">0:00</span>
           <button class="sm" id="mPause" title="Пауза времени матча">⏸</button>
           <button class="sm" id="mReset" title="Обнулить время матча">↺</button>
         </div>
@@ -671,6 +689,10 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
     <div class="thint" style="font-size:13px;color:#8590aa;text-align:center;margin-top:8px">Ход у подсвеченного игрока · таймер удара перезапускается после каждого удара · первый удар партии считается начальным</div>
   </div>
 
+  <div class="card2" id="tmCard" style="display:none;margin-top:12px">
+    <div class="tmrow"><span>⏱ Матч на время · до конца <b id="tmLeftT">0:00</b></span><button class="sm" id="tmDec">Завершить / время вышло…</button></div>
+    <div id="soBox"></div>
+  </div>
   <div class="grid2" style="margin-top:12px" id="pcols"></div>
   <div class="bar2"><button class="savebtn" id="saveMatch">💾 Сохранить матч в историю</button></div>
 
@@ -681,6 +703,8 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
       <label>Стадия / подпись<input id="fSub"></label>
       <label>Вид игры<select id="fGame"><option value="classic">Пирамида по партиям (шары → партии)</option><option value="long">Длинная свободная пирамида (до N очков)</option></select></label>
       <label><span id="lRace">Матч до (побед в партиях)</span><input id="fRace" type="number" min="1" max="999"></label>
+      <label class="chk" style="flex-direction:row;align-items:center;margin-top:18px"><input type="checkbox" id="fTm"> Матч на время <small style="color:#c9a14a;margin-left:4px">PRO</small></label>
+      <label id="wTmMin">Длительность матча, мин<input id="fTmMin" type="number" min="1" max="600"></label>
       <label id="wBallsTo">Шаров для победы в партии<input id="fBallsTo" type="number" min="0" max="15"></label>
       <label class="chk" id="wFoulBall" style="flex-direction:row;align-items:center;margin-top:18px"><input type="checkbox" id="fFoulBall"> Штраф: +1 шар сопернику</label>
       <label>Таймер удара
@@ -875,7 +899,7 @@ const DEF=()=>({cfg:null,title:'Кубок клуба',subtitle:'Финал',rac
   clock:{running:true,start:Date.now(),acc:0},shotExt:0,mclock:{running:false,start:Date.now(),acc:0},
   shot:{mode:'down',limit:45,ext:30,extN:1},fs:null,lastFrame:null,updatedAt:0,
   game:'classic',foulBall:false,pairs:false,sub:[0,0],firstKind:'full',rk:'full',onT:16,
-  log:[],base0:null,frameLog:[],pclock:{running:false,start:Date.now(),acc:0},pdur:300000,lt:null,fhPop:null,win:null,winShown:false});
+  tm:{on:false,min:40,w:-1,fin:false},so:null,log:[],base0:null,frameLog:[],pclock:{running:false,start:Date.now(),acc:0},pdur:300000,lt:null,fhPop:null,win:null,winShown:false});
 const clone=o=>JSON.parse(JSON.stringify(o));
 function norm(s){
   s=s||{}; const o=Object.assign(DEF(),s);
@@ -892,6 +916,7 @@ function norm(s){
   if(!o.cfg.aw2){ o.cfg.autoWin=false; o.cfg.aw2=true; } // экран победителя — только вручную
   if(!o.cfg.wt2){ if(!o.cfg.winTitle||o.cfg.winTitle==='Победитель турнира') o.cfg.winTitle='Победитель матча'; o.cfg.wt2=true; } // старая надпись по умолчанию
   o.shot=Object.assign(DEF().shot,s.shot||{});
+  o.tm=Object.assign(DEF().tm,s.tm||{}); if(o.so&&!(o.so.r&&Array.isArray(o.so.r[0])&&Array.isArray(o.so.r[1]))) o.so=null;
   o.players=[0,1].map(i=>{const p=Object.assign(blankP('Игрок '+(i+1)),(s.players||[])[i]||{}); p.info=p.info||{}; return p});
   if(!o.fs||!o.fs.base) o.fs=newFs(o.players,0);
   if(!o.mclock) o.mclock={running:false,start:Date.now(),acc:0};
@@ -1091,6 +1116,7 @@ function ev(t,i,pre){
     if((S.onT??16)<=1){ /* вместе с 14-м упал и 15-й */ S.log.push({t:'rack',i:S.turn,mt:mel(),k:'full',lg:1}); applyEv(S,S.log[S.log.length-1]); S.fhPop={shown:Date.now(),dur:Math.max(2,S.cfg.fhDur||8)*1000}; toast('Забиты оба последних шара — ставится полная пирамида'); }
     else setTimeout(()=>openRackDlg(true),50);
   }
+  if(S.frameLog.length>fl0&&tmUp()&&S.tm.fin&&winner()<0){ S.tm.fin=false; setTimeout(openTmDlg,60); }
   if(S.frameLog.length>fl0) S.fhPop={shown:Date.now(),dur:Math.max(2,S.cfg.fhDur||8)*1000}; // счёт стойки — ненадолго
   if(SHOTS.includes(t)||t==='frame+'||t==='frame-'||t==='turn'||t==='rack'||e.s) clockRestart();
   save();
@@ -1170,7 +1196,29 @@ const flag=(c,cls='flag')=>FLAGS[c]&&FLAGS[c][1]?`<svg class="${cls}" viewBox="0
 const SIL='<svg class="sil" viewBox="0 0 100 110" preserveAspectRatio="xMidYMax meet"><circle cx="50" cy="34" r="22" fill="#5b6455"/><path d="M6 110c2-30 20-46 44-46s42 16 44 46z" fill="#5b6455"/></svg>';
 const SILB='<svg class="sil" viewBox="0 0 220 480" preserveAspectRatio="xMidYMax meet"><circle cx="110" cy="70" r="46" fill="#39403a"/><path d="M30 480V200c0-50 34-80 80-80s80 30 80 80v280z" fill="#262b27"/><path d="M80 130l30 70 30-70" fill="#e9ecf2"/><path d="M95 138h30l-15 12z" fill="#111"/></svg>';
 const short=n=>{const t=String(n||'').trim(), w=t.split(/\s+/), l=w[w.length-1]||'';return w.length>1&&l.length>2&&!/\d/.test(l)?l:t};
-function winner(){return S.players.findIndex(p=>p.frames>=S.raceTo)}
+/* ---- матч на время (PRO): кто впереди, тот и победил; при ничьей — ещё партия или буллиты ---- */
+const tmOn=()=>!!(S&&S.tm&&S.tm.on&&isPro());
+const tmLeft=()=>S.tm.min*60000-mel();
+const tmUp=()=>tmOn()&&tmLeft()<=0;
+const lead=()=>{ const [A,B]=S.players; return A.frames>B.frames?0:B.frames>A.frames?1:-1; };
+const soSum=i=>S.so?S.so.r[i].filter(Boolean).length:0;
+function soRes(){ const so=S.so; if(!so) return -1;
+  const [a,b]=so.r, sa=soSum(0), sb=soSum(1), n=so.n||0;
+  if(n>0&&a.length<=n&&b.length<=n){ if(sa+(n-a.length)<sb) return 1; if(sb+(n-b.length)<sa) return 0; } // догнать уже нельзя
+  if(a.length===b.length&&a.length>=Math.max(1,n)&&sa!==sb) return sa>sb?0:1;                           // дальше — до первой разницы
+  return -1; }
+const soNext=()=>{ const f=S.so.first||0; return S.so.r[f].length<=S.so.r[1-f].length?f:1-f; };
+function winner(){
+  if(tmOn()){ if(S.tm.w>=0) return S.tm.w; return S.so?soRes():-1; }
+  return S.players.findIndex(p=>p.frames>=S.raceTo);
+}
+function soHTML(){
+  if(!tmOn()||!S.so) return '';
+  const so=S.so, w=winner(), nx=w<0?soNext():-1, la=so.r[0].length, lb=so.r[1].length;
+  let n=Math.max(so.n||0,la,lb,1); if(w<0&&la===lb&&la>=n) n++;
+  const row=i=>`<div class="rw${nx===i?' nx':''}"><span>${esc(short(teamName(S.players[i])))}</span>${Array.from({length:n},(_,k)=>`<i class="${so.r[i][k]===1?'y':so.r[i][k]===0?'n':''}"></i>`).join('')}<b>${soSum(i)}</b></div>`;
+  return `<div class="l">Буллиты</div><div>${row(0)}${row(1)}</div>`;
+}
 function hexRgb(h){h=String(h||'#000').replace('#','');if(h.length===3)h=h.split('').map(x=>x+x).join('');const n=parseInt(h,16)||0;return [n>>16&255,n>>8&255,n&255]}
 function shade(h,f){const [r,g,b]=hexRgb(h);const m=v=>Math.round(f>=0?v+(255-v)*f:v*(1+f));return `rgb(${m(r)},${m(g)},${m(b)})`}
 function txtOn(h){const [r,g,b]=hexRgb(h);return (0.299*r+0.587*g+0.114*b)/255>0.55?'#14110a':'#ffffff'}
@@ -1182,6 +1230,7 @@ function skeleton(){
    <div class="scr" data-s="bug"><div class="bug">
      <div class="sptab" data-k="sptab"></div>
      <div class="fhtab" data-k="fh"></div>
+     <div class="sotab" data-k="so"></div>
      <div class="bug-in">
       <div class="bh shine"><span class="lg" data-k="lg"></span><span class="tt fitt" data-k="tt"></span><span class="fn fitt" data-k="fn"></span></div>
       <div class="g" data-k="g">
@@ -1368,7 +1417,7 @@ function winnerHTML(){
   const r=`<div class="win-cup rv fitt" style="--d:.3s">${esc(S.title)}${S.subtitle?' · '+esc(S.subtitle):''}</div>
     <div class="win-t rv" style="--d:.45s">${esc(winTitle())}</div>
     <div class="win-n rv" style="--d:.65s">${C.flags?flag(P.country):''}<span class="fitx">${esc(teamName(P))}</span></div>
-    <div class="win-m rv" style="--d:.8s">Счёт <b>${P.frames}:${O.frames}</b> · ${isPair()?'соперники':'соперник'}: ${esc(teamName(O))}</div>
+    <div class="win-m rv" style="--d:.8s">Счёт <b>${P.frames}:${O.frames}</b>${tmOn()&&S.so?` · буллиты <b>${soSum(w)}:${soSum(1-w)}</b>`:''} · ${isPair()?'соперники':'соперник'}: ${esc(teamName(O))}</div>
     <div class="win-sub rv" style="--d:.95s">${W?`Статистика за турнир · матчей: ${W.m}`:C.simple?'Итог матча':'Статистика матча'}</div>
     <div class="win-g">${tiles.map(([v,l],k)=>`<div class="wt rv" style="--d:${(1.05+k*.12).toFixed(2)}s"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
   return {ph,r};
@@ -1458,6 +1507,7 @@ function updTicker(c,on){
 }
 // «до 5 побед», «до 1 победы», «до 60 очков»
 function racePhrase(){
+  if(tmOn()) return `матч на ${S.tm.min} мин`;
   const n=S.raceTo, m10=n%10, m100=n%100, one=m10===1&&m100!==11;
   return isLong()?`до ${n} ${one?'очка':'очков'}`:`до ${n} ${one?'победы':'побед'}`;
 }
@@ -1476,7 +1526,7 @@ function updSide(c){
     setNum(c,'sdS'+k,'sdS'+k,p.frames);
     c.querySelector(`[data-k="sdS${k}"]`).classList.toggle('w3',p.frames>99);
   });
-  setK(c,'sdI',w>=0?'Матч завершён':(isLong()?`Пирамида ${S.rack||1}${S.rk==='cut'?' · неполн.':''} · `:`Партия ${A.frames+B.frames+1} · `)+(C.mclock?'<span data-mc></span>':''));
+  setK(c,'sdI',w>=0?'Матч завершён':(isLong()?`Пирамида ${S.rack||1}${S.rk==='cut'?' · неполн.':''} · `:`Партия ${A.frames+B.frames+1} · `)+(tmOn()&&S.so?` · буллиты ${soSum(0)}:${soSum(1)} `:'')+(C.mclock||tmOn()?'<span data-mc></span>':''));
 }
 /* ---- индикатор подключённых экранов (пульт) ---- */
 function showPresence(n){ const el=$('pres'); if(!el) return; n=n||{};
@@ -1601,12 +1651,12 @@ function updateStage(c,first){
   // bug
   setK(c,'lg',C.logo?`<img src="${esc(C.logo)}" alt="">`:'');
   setK(c,'tt',C.title?`<b>${esc(S.title)}</b>${S.subtitle?`<span>${esc(S.subtitle)}</span>`:''}<span>· ${esc(racePhrase())}</span>`:`<b>${esc(racePhrase())}</b>`);
-  setK(c,'fn',winner()>=0?'Матч завершён':isLong()?pyrName(S.rack,S.rk):`Партия ${A.frames+B.frames+1}`);
+  setK(c,'fn',winner()>=0?'Матч завершён':tmOn()&&S.so?'Серия буллитов':tmUp()?(lead()<0?'Время вышло · ничья':'Время вышло · последняя партия'):isLong()?pyrName(S.rack,S.rk):`Партия ${A.frames+B.frames+1}`);
   c.querySelectorAll('.fr').forEach(e=>e.classList.toggle('w3',Math.max(A.frames,B.frames)>99));
   setK(c,'picA',picHTML(A,'a')); setK(c,'picB',picHTML(B,'b'));
   setK(c,'nmA',nameHTML(0)); setK(c,'nmB',nameHTML(1));
   setNum(c,'frA','frA',A.frames); setNum(c,'frB','frB',B.frames);
-  setK(c,'mc',C.mclock?'<span data-mc></span><small>время матча</small>':`<span class="race">до ${S.raceTo}</span>`);
+  setK(c,'mc',tmOn()?'<span data-mc></span><small>до конца матча</small>':C.mclock?'<span data-mc></span><small>время матча</small>':`<span class="race">до ${S.raceTo}</span>`);
   const balls=C.balls&&!isLong(), row2=C.balls||tOn(); c.querySelector('[data-k="g"]').classList.toggle('one',!row2); c.querySelector('[data-k="g"]').classList.toggle('nt',!tOn());
   setK(c,'blA',ballsHTML(c,0)); setK(c,'blB',ballsHTML(c,1));
   if(balls){ setNum(c,'cnA','cnA',A.balls); setNum(c,'cnB','cnB',B.balls); } else { setK(c,'cnA',''); setK(c,'cnB',''); c.querySelector('[data-k="cnA"]')._v=c.querySelector('[data-k="cnB"]')._v=undefined; }
@@ -1619,6 +1669,7 @@ function updateStage(c,first){
   const spc=setK(c,'spC',sponsCard()); spc.classList.toggle('big',sp.length<=2);
   // новые экраны
   setK(c,'fh',C.fhist?fhHTML(c):''); fhVis(c);
+  const so=setK(c,'so',soHTML()); so.classList.toggle('has',!!so._h);
   setK(c,'pBg',breakBg()); setK(c,'pC',breakHTML());
   setK(c,'pSp',C.pSpons?sp.map((u,i)=>`<div class="sptile" data-spt="${i}" style="--d:${(1+i*.15).toFixed(2)}s"><img src="${esc(u)}" alt=""></div>`).join(''):'');
   const wn=winnerHTML(); setK(c,'wPh',wn.ph); setK(c,'wR',wn.r); c.querySelector('.win').classList.toggle('nph',!wn.ph&&winner()>=0);
@@ -1750,6 +1801,7 @@ function syncFields(force){
   set('fRace2',S.raceTo); set('cRace',S.raceTo);
   $('lRace2').textContent=isLong()?'Играем до (очков)':'Матч до (побед)';
   document.querySelectorAll('[data-game]').forEach(b=>b.classList.toggle('act',b.dataset.game===S.game));
+  $('fTm').checked=!!S.tm.on; set('fTmMin',S.tm.min); $('wTmMin').style.display=S.tm.on?'':'none';
   set('fTitle',S.title); set('fSub',S.subtitle); set('fRace',S.raceTo); set('fBallsTo',S.ballsTo); set('fGame',S.game);
   $('fFoulBall').checked=S.foulBall; $('lRace').textContent=isLong()?'Играем до (очков)':'Матч до (побед в партиях)';
   $('wBallsTo').style.display=isLong()?'none':''; $('wFoulBall').style.display=isLong()?'none':'';
@@ -1790,7 +1842,7 @@ function renderComm(){
   const info=INFO.filter(([k])=>A.info[k]||B.info[k]).map(([k,l])=>`<tr><td class="a">${esc(A.info[k]||'—')}</td><td class="k">${l}</td><td class="b">${esc(B.info[k]||'—')}</td></tr>`).join('');
   const lastF=S.lastFrame&&!cur[0].shots&&!cur[1].shots;
   el.innerHTML=`<div class="cm-top"><h1>${esc(S.title)}${S.subtitle?' · '+esc(S.subtitle):''}</h1><span class="air">Экран комментатора — не в эфире · сейчас в эфире:<b>${esc(SCR_NAME[S.screen]||S.screen)}</b> <span class="net" id="net">Онлайн</span></span></div>
-    <div class="cm-sc">${card(0)}<div class="cm-c"><span class="l">${S.shot.mode==='up'?'подготовка':'на удар'}</span><span class="sh" data-cc></span><span class="l">время матча</span><span class="mt" data-mc></span><span class="race">${esc(racePhrase())}<br>${w>=0?'матч завершён':esc(fn)}${L?`<br>на столе: ${S.onT??16}`:''}</span></div>${card(1)}</div>
+    <div class="cm-sc">${card(0)}<div class="cm-c"><span class="l">${S.shot.mode==='up'?'подготовка':'на удар'}</span><span class="sh" data-cc></span><span class="l">${tmOn()?'до конца матча':'время матча'}</span><span class="mt" data-mc></span><span class="race">${esc(racePhrase())}${tmOn()&&S.so?`<br>буллиты ${soSum(0)}:${soSum(1)}`:''}<br>${w>=0?'матч завершён':esc(fn)}${L?`<br>на столе: ${S.onT??16}`:''}</span></div>${card(1)}</div>
     <div class="cm-box cm-ch" style="margin-top:10px"><h3>${L?'Ход матча (очки)':'Забитые шары по ходу матча'} — <span style="color:#c9a14a">${esc(surn(A.name))}</span> / <span style="color:#e9e1c8">${esc(surn(B.name))}</span></h3>${S.log.length?chartSVG(1200,220,false):'<span style="color:#8590aa">Пока нет ударов</span>'}</div>
     <div class="cm-g"><div class="cm-box"><h3>Статистика встречи</h3>${tbl(M,false)}</div>
       <div><div class="cm-box"><h3>${lastF?`Прошлая ${L?'пирамида':'партия'} (${S.lastFrame.n})`:`Текущая ${L?'пирамида':'партия'}`}</h3>${tbl(lastF?S.lastFrame.p:cur,true)}</div>
@@ -1831,6 +1883,7 @@ function renderAll0(external){
   renderSlidesPanel(external);
   const pr=$('pollRes'); if(pr){ const t=POLL.total; pr.textContent=`${surn(S.players[0].name)} ${t?Math.round(POLL.a/t*100):0}% : ${t?Math.round(POLL.b/t*100):0}% ${surn(S.players[1].name)}`; $('pollSt').textContent=(POLL.open?'открыто':'закрыто')+` · голосов: ${t}`; }
   if(external) fillBrView();
+  renderTm();
   renderLog();
   renderCompact();
   if(external&&PLAYERS.length) fillPickers();
@@ -1855,7 +1908,7 @@ function fillPickers(){
 }
 
 /* ---- live tick: clocks, shot bar, sponsor rotation, warnings ---- */
-let audio=null, lastAlert=null;
+let audio=null, lastAlert=null, lastUp=null, tmAsk=false;
 const SND_KEY='tablo.snd';
 function sndOn(){ try{ return localStorage.getItem(SND_KEY)!=='0' }catch(e){ return true } }
 function beep(freq,dur,vol){
@@ -1877,20 +1930,21 @@ function alertShot(sh){
 function tick(only){ return withPlan(()=>tick0(only)); }
 function tick0(only){
   if(!S) return;
-  const mt=fmtH(mel()), ft=fmtH(mel()-S.fs.at), sh=shotInfo(), paused=!S.clock.running;
+  { const u=tmUp(); if(u!==lastUp){ const was=lastUp; lastUp=u; if(was!==null) setTimeout(()=>renderAll(),0); } }
+  const up=tmUp(), mt=tmOn()?fmtH(up?0:tmLeft()+999):fmtH(mel()), ft=fmtH(mel()-S.fs.at), sh=shotInfo(), paused=!S.clock.running;
   if(isComm()){ document.querySelectorAll('[data-cc]').forEach(e=>{ e.textContent=sh.txt; e.className='sh'+(paused?' paused':'')+(!sh.up&&sh.secs<=10?' crit':(!sh.up&&sh.frac<=.5?' warn':'')); }); }
   const roots=only?[only]:[isComm()?$('comm'):isOverlay()?$('ovWrap'):$('pv')];
   const spN=(S.cfg.sponsors||[]).length, spI=spN?Math.floor(Date.now()/(Math.max(3,S.cfg.spInt)*1000))%spN:-1;
   for(const r of roots){ if(!r) continue;
-    r.querySelectorAll('[data-mc]').forEach(e=>e.textContent=mt);
+    r.querySelectorAll('[data-mc]').forEach(e=>{ e.textContent=mt; e.classList.toggle('tup',up&&winner()<0); });
     r.querySelectorAll('[data-fc]').forEach(e=>e.textContent=ft);
     r.querySelectorAll('[data-shotm]').forEach(e=>{
-      const off=!tOn()||winner()>=0;
+      const off=!tOn()||winner()>=0||(tmOn()&&!!S.so);
       e.className='sd-sh'+(off?' off':'')+(sh.up?' up':'')+(!sh.up&&sh.secs<=10?' crit':(!sh.up&&sh.frac<=.5?' warn':''));
       e.querySelector('i').style.width=(sh.frac*100).toFixed(1)+'%'; e.querySelector('b').textContent=sh.txt;
     });
     r.querySelectorAll('[data-shot]').forEach(e=>{
-      const off=!tOn()||winner()>=0;
+      const off=!tOn()||winner()>=0||(tmOn()&&!!S.so);
       e.className='shot c4 r2'+(off?' off':'')+(sh.up?' up':'')+(paused?' paused':'')+(!sh.up&&sh.secs<=10?' crit':(!sh.up&&sh.frac<=.5?' warn':''));
       e.querySelector('i').style.width=(sh.frac*100).toFixed(1)+'%';
       e.querySelector('b').textContent=sh.txt;
@@ -1909,7 +1963,9 @@ function tick0(only){
   }
   if(!isOverlay()){
     const c=$('cClock'); if(c){ c.textContent=sh.txt; c.className='c'+(paused?' paused':'')+(!sh.up&&sh.secs<=10?' crit':(!sh.up&&sh.frac<=.5?' warn':'')); }
-    const m=$('mClock'); if(m){ m.textContent=mt; m.classList.toggle('paused',!S.mclock.running); }
+    const m=$('mClock'); if(m){ m.textContent=mt; m.classList.toggle('paused',!S.mclock.running); m.classList.toggle('tup',up&&winner()<0); }
+    $('mLbl').textContent=tmOn()?'Осталось':'Матч'; const tl=$('tmLeftT'); if(tl){ tl.textContent=mt; tl.classList.toggle('tup',up&&winner()<0); }
+    tmWatch();
     const pc=$('pClock'); if(pc) pc.textContent=fmt(pLeft()+999);
     if(document.body.classList.contains('compact')){ const cc=$('cClk'); cc.className='c-clk'+(paused?' paused':'')+(!sh.up&&sh.secs<=10?' crit':(!sh.up&&sh.frac<=.5?' warn':'')); $('cClk2').textContent=sh.txt; $('cMcl').textContent=mt; }
     alertShot(sh);
@@ -2050,7 +2106,7 @@ $('fSpons').onchange=e=>{ [...e.target.files].forEach(f=>uploadImg(f,1200,url=>{
 $('newFrameStats').onclick=()=>ev('reset',0);
 function freshMatch(){
   S.players.forEach(p=>Object.assign(p,blankP(p.name),{name:p.name,photo:p.photo,body:p.body,country:p.country,info:p.info,playerId:p.playerId}));
-  S.mclock={running:false,start:Date.now(),acc:0}; S.log=[]; S.base0=zeroBase(); S.win=null; S.winShown=false; replay(S); clockRestart();
+  S.mclock={running:false,start:Date.now(),acc:0}; S.log=[]; S.base0=zeroBase(); S.win=null; S.winShown=false; S.tm.w=-1; S.tm.fin=false; S.so=null; replay(S); clockRestart();
 }
 let armed=false;
 $('resetAll').onclick=e=>{
@@ -2063,13 +2119,84 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo()}
 });
 
+/* ---- матч на время: решение оператора и буллиты ---- */
+function tmWatch(){
+  if(isOverlay()||isComm()||!tmOn()||tmLeft()>0){ tmAsk=false; return; }
+  if(winner()>=0||S.so||S.tm.fin){ tmAsk=true; return; } // уже решено, идут буллиты или доигрываем партию
+  if(!tmAsk){ tmAsk=true; if(sndOn()) beep(440,1,.25); openTmDlg(); }
+}
+let tmView='main';
+function openTmDlg(v){ tmView=v||'main'; drawTmDlg(); $('tmDlg').style.display='grid'; }
+function closeTmDlg(){ $('tmDlg').style.display='none'; }
+function drawTmDlg(){
+  const [A,B]=S.players, L=lead(), up=tmLeft()<=0, nm=i=>esc(teamName(S.players[i])), part=isLong()?'пирамиду':'партию';
+  let h;
+  if(tmView==='so') h=`<b>Буллиты — формат</b><span style="text-align:center;color:#aab4cb">По очереди, у каждого по удару</span>
+    <button class="ab frame" data-so="3">По 3 удара<small>потом — до первой разницы</small></button>
+    <button class="ab frame" data-so="5">По 5 ударов<small>потом — до первой разницы</small></button>
+    <button class="ab frame" data-so="0">Сразу до первой разницы<small>промахнулся, а соперник забил — проиграл</small></button>
+    <button class="ab miss" data-tm="back">← Назад</button>`;
+  else if(tmView==='first') h=`<b>Кто бьёт первым?</b>
+    <button class="ab frame" data-sof="0">${nm(0)}</button><button class="ab frame" data-sof="1">${nm(1)}</button>
+    <button class="ab miss" data-tm="so">← Назад</button>`;
+  else h=`<b>${up?'Время матча вышло':'Завершить матч?'}</b>
+    <span style="text-align:center;color:#aab4cb;font-size:17px">Счёт <b style="font-size:20px;color:#fff">${A.frames}:${B.frames}</b>${L<0?' — ничья':''}</span>
+    ${L>=0?`<button class="ab frame" data-tm="end">Завершить матч<small>победа: ${nm(L)}</small></button>`:''}
+    <button class="ab frame" data-tm="fin">Доиграть ${part}<small>после неё спросим снова</small></button>
+    ${L<0?`<button class="ab frame" data-tm="so">Буллиты<small>выбрать формат</small></button>`:''}
+    <button class="ab miss" data-tm="x">${up?'Решу позже':'Отмена'}</button>`;
+  $('tmDlgIn').innerHTML=h;
+}
+$('tmDlg').onclick=e=>{
+  const b=e.target.closest('button'); if(!b){ if(e.target.id==='tmDlg') closeTmDlg(); return; }
+  if(b.dataset.so!=null){ tmSoN=+b.dataset.so; tmView='first'; drawTmDlg(); return; }
+  if(b.dataset.sof!=null){ snap(); S.so={n:tmSoN,first:+b.dataset.sof,r:[[],[]]}; S.tm.fin=false; closeTmDlg(); save(); toast('Буллиты: первым бьёт '+teamName(S.players[S.so.first])); return; }
+  const a=b.dataset.tm;
+  if(a==='end'){ const L=lead(); if(L<0) return; snap(); S.tm.w=L; S.tm.fin=false; closeTmDlg(); save(); toast('Матч завершён · победа: '+teamName(S.players[L])); }
+  else if(a==='fin'){ S.tm.fin=true; closeTmDlg(); save(); toast('Доигрываем — после окончания снова спросим'); }
+  else if(a==='so'){ tmView='so'; drawTmDlg(); }
+  else if(a==='back'){ tmView='main'; drawTmDlg(); }
+  else closeTmDlg();
+};
+let tmSoN=5;
+function soShot(i,v){
+  if(!S.so||winner()>=0) return;
+  snap(); S.so.r[i].push(v?1:0); save();
+  const w=winner(); if(w>=0) toast('Победа по буллитам: '+teamName(S.players[w]));
+}
+function renderTm(){
+  const on=tmOn(); $('tmCard').style.display=on?'':'none'; if(!on) return;
+  const w=winner();
+  $('tmDec').style.display=w>=0||S.so?'none':'';
+  if(!S.so){ $('soBox').innerHTML=w>=0?`<div style="margin-top:8px;color:#c9a14a">Матч завершён · победа: ${esc(teamName(S.players[w]))} <button class="sm" id="tmUndoEnd">Вернуть матч</button></div>`:(S.tm.fin?'<div style="margin-top:8px;color:#aab4cb">Доигрываем — после окончания снова спросим</div>':''); }
+  else { const so=S.so, nx=w<0?soNext():-1;
+    $('soBox').innerHTML=`<div style="margin-top:10px;font:600 16px Oswald;letter-spacing:1px;color:#c9a14a;text-transform:uppercase">Буллиты ${soSum(0)}:${soSum(1)} · ${so.n?'по '+so.n+' удара':'до первой разницы'}${w>=0?' · победа: '+esc(teamName(S.players[w])):''}</div>`+
+      [0,1].map(i=>`<div class="sorow${nx===i?' nx':''}"><span class="son">${esc(teamName(S.players[i]))}</span><span class="soc">${so.r[i].map(v=>`<i class="${v?'y':'n'}"></i>`).join('')}</span>
+        <button class="ab" style="background:#1f7a43" data-sh="${i}:1" ${w>=0?'disabled':''}>✓ Забил</button><button class="ab foul" data-sh="${i}:0" ${w>=0?'disabled':''}>✗ Мимо</button></div>`).join('')+
+      `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="sm" id="soUndo">↶ Отменить удар</button><button class="sm" id="soOff">Убрать буллиты</button></div>`; }
+}
+$('tmCard').onclick=e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.id==='tmDec') openTmDlg();
+  else if(b.dataset.sh){ const [i,v]=b.dataset.sh.split(':').map(Number); soShot(i,v); }
+  else if(b.id==='soUndo'){ if(S.so&&(S.so.r[0].length||S.so.r[1].length)){ snap(); const f=S.so.first||0, last=S.so.r[f].length>S.so.r[1-f].length?f:(S.so.r[1-f].length?1-f:f); S.so.r[last].pop(); save(); } }
+  else if(b.id==='soOff'){ snap(); S.so=null; save(); }
+  else if(b.id==='tmUndoEnd'){ snap(); S.tm.w=-1; save(); }
+};
+$('fTm').onchange=e=>{
+  if(e.target.checked&&!isPro()){ e.target.checked=false; toast('Матч на время — в тарифе PRO',true); return; }
+  snap(); S.tm.on=e.target.checked; S.tm.w=-1; S.tm.fin=false; S.so=null; save();
+  if(S.tm.on) toast(`Матч на ${S.tm.min} мин · время пойдёт с первого удара или по ▶`);
+};
+$('fTmMin').addEventListener('input',e=>{ S.tm.min=Math.max(1,Math.min(600,parseInt(e.target.value)||1)); save(); });
+
 /* ---- save match to history ---- */
 let saveArmed=false;
 $('saveMatch').onclick=()=>{
   const b=$('saveMatch'), txt='💾 Сохранить матч в историю';
   if(!saveArmed){ saveArmed=true; b.classList.add('arm'); b.textContent='Сохранить и начать новый?'; setTimeout(()=>{saveArmed=false;b.classList.remove('arm');b.textContent=txt},3000); return; }
   saveArmed=false; b.classList.remove('arm'); b.textContent=txt;
-  fetch('/api/matches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:TABLE,state:Object.assign(wire(),{players:S.players.map(p=>Object.assign({},p,{name:teamName(p,true)}))})})})
+  fetch('/api/matches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:TABLE,res:{w:winner(),tm:tmOn()?S.tm.min:0,so:tmOn()&&S.so?[soSum(0),soSum(1)]:null},state:Object.assign(wire(),{players:S.players.map(p=>Object.assign({},p,{name:teamName(p,true)}))})})})
     .then(r=>r.json().then(j=>{ if(!r.ok) throw j; return j; }))
     .then(()=>{ snap(); freshMatch(); S.screen='bug'; save(); toast('Матч сохранён в историю'); })
     .catch(j=>toast(j&&j.error?j.error:'Не удалось сохранить матч',true));
