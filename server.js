@@ -555,7 +555,8 @@ async function api(req, res, url) {
     const busy = [];
     for (const id of ids) {
       const L = liveOf(id), st = Object.assign({}, L.state || {}), d = t.data, playing = Array.isArray(st.log) && st.log.length > 0;
-      for (const k of ['title', 'subtitle', 'raceTo', 'ballsTo', 'foulBall', 'pairs', 'shot', 'pdur', 'firstKind']) if (d[k] !== undefined) st[k] = d[k];
+      for (const k of ['title', 'subtitle', 'raceTo', 'ballsTo', 'foulBall', 'foulMode', 'pairs', 'shot', 'pdur', 'firstKind']) if (d[k] !== undefined) st[k] = d[k];
+      if (d.foulMode === undefined && d.foulBall !== undefined) st.foulMode = d.foulBall ? 'opp' : 'none'; // старый шаблон
       if (d.game !== undefined) { if (!playing || st.game === d.game) st.game = d.game; else busy.push(tableById(id).name); }
       if (d.cfg) st.cfg = Object.assign({}, st.cfg || {}, d.cfg);
       st.updatedAt = Date.now();
