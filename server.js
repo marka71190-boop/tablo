@@ -698,7 +698,7 @@ const server = http.createServer(async (req, res) => {
       }
       res.writeHead(200, { ...head, 'Content-Length': buf.length }); return res.end(buf);
     }
-    if (p.startsWith('/fonts/') || p.startsWith('/js/')) return serveFile(res, p, true);
+    if (p.startsWith('/fonts/') || p.startsWith('/js/') || p.startsWith('/brand/')) return serveFile(res, p, true);
     if (p === '/login') return serveFile(res, 'login.html');
     if ((mm = /^\/o\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html');
     if ((mm = /^\/k\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html'); // экран комментатора (только просмотр)

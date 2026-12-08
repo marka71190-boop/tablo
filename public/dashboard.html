@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Табло · Пирамида</title>
+<title>Billiard Base · Столы</title><link rel="icon" href="/brand/bb-icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="/brand/bb-icon-180.png">
 <link href="/fonts/fonts.css" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -14,6 +14,7 @@ button{cursor:pointer}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 h1{font:600 24px Oswald;text-transform:uppercase;letter-spacing:2px}
 h1 b{color:#e4002b}
+h1{display:flex;align-items:center;gap:14px}.bbl{height:40px;width:auto;display:block}
 .tabs{display:flex;gap:4px;background:#0f1628;border:1px solid #1d2742;border-radius:12px;padding:4px;margin-bottom:16px;overflow-x:auto}
 .tabs button{flex:1;background:transparent;border:0;color:#aab4cb;padding:11px 14px;border-radius:9px;font:600 16px Oswald;text-transform:uppercase;letter-spacing:1px;white-space:nowrap}
 .tabs button.act{background:#e4002b;color:#fff}
@@ -87,7 +88,7 @@ body.club #addTable,body.club [data-tab=settings]{display:none!important} /* к�
 <body>
 <div class="wrap">
   <header>
-    <h1><b>●</b> Табло · Пирамида <span id="clubName" style="color:#c9a14a;font-size:.7em;letter-spacing:1px"></span></h1>
+    <h1><img class="bbl" src="/brand/bb-logo.svg" alt="Billiard Base"> <span id="clubName" style="color:#c9a14a;font-size:.7em;letter-spacing:1px"></span></h1>
     <span style="display:flex;gap:8px"><a class="btn s sm" id="toAdmin" href="/admin" hidden>Админка</a><button class="btn s sm" id="logout">Выйти</button></span>
   </header>
   <div id="warns"></div>
