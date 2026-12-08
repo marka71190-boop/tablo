@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Пульт · Табло пирамида</title>
+<title>Пульт · Billiard Base</title><link rel="icon" href="/brand/bb-icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="/brand/bb-icon-180.png">
 <link href="/fonts/fonts.css" rel="stylesheet">
 <script src="/js/qrcode.js"></script>
 <style>
@@ -199,6 +199,14 @@ button{font:inherit;cursor:pointer}
 .fh+.fh{border-left:1px solid rgba(201,161,74,.2)}
 .fh small{font:500 12px Oswald;color:#8a836f;letter-spacing:1px}
 .roll.neg{color:#ff6b5e}
+/* ---------- логотип Billiard Base в эфире (тариф BASIC) ---------- */
+.bbtag{position:absolute;right:24px;bottom:100%;height:86px;padding:0 24px;display:flex;align-items:center;background:#001788;border-radius:12px 12px 0 0;border-top:3px solid #75F9B7;
+  transform:translateY(100%);transition:transform .7s cubic-bezier(.16,1,.3,1) .3s;z-index:-1}
+.stage.bb .on .bbtag{transform:none}
+.bbtag img{height:58px;width:auto;display:block}
+.bbcorner{position:absolute;top:30px;right:36px;z-index:30;padding:10px 18px;background:rgba(0,23,136,.94);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.4);opacity:0;transition:opacity .6s;pointer-events:none}
+.stage.bb:not([data-scr="bug"]) .bbcorner{opacity:1}
+.bbcorner img{height:46px;width:auto;display:block}
 /* ---------- буллиты (вкладка над плашкой по центру) ---------- */
 .sotab{position:absolute;left:50%;bottom:100%;display:flex;align-items:center;gap:16px;padding:8px 18px 10px;background:var(--panel);border-radius:12px 12px 0 0;border-top:3px solid var(--g);
   transform:translate(-50%,100%);transition:transform .7s cubic-bezier(.16,1,.3,1);z-index:-1}
@@ -647,7 +655,7 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
 
 <div id="panel">
   <div class="top">
-    <h1><b>●</b> Табло · Пирамида</h1>
+    <h1 style="display:flex;align-items:center;gap:12px"><img src="/brand/bb-logo.svg" alt="Billiard Base" style="height:34px;width:auto;display:block"> <span style="color:#8590aa;font-size:.8em">Табло</span></h1>
     <span style="display:flex;gap:8px"><button class="modebtn" id="toCompact">📱 Компактный режим</button><a class="lnk" id="openOv" href="#overlay" target="_blank" rel="noopener">Открыть табло ↗</a></span>
   </div>
 
@@ -1276,11 +1284,12 @@ function setK(c,k,html){const el=c.querySelector(`[data-k="${k}"]`); if(el&&el._
 
 function skeleton(){
   const card=s=>`<div class="scr" data-s="${s}"><div class="full a" data-k="${s}FA"></div><div class="full b" data-k="${s}FB"></div><div class="card" data-k="${s}C"></div></div>`;
-  return `<div class="stage">
+  return `<div class="stage"><div class="bbcorner"><img data-bb alt=""></div>
    <div class="scr" data-s="bug"><div class="bug">
      <div class="sptab" data-k="sptab"></div>
      <div class="fhtab" data-k="fh"></div>
      <div class="sotab" data-k="so"></div>
+     <div class="bbtag"><img data-bb alt=""></div>
      <div class="bug-in">
       <div class="bh shine"><span class="lg" data-k="lg"></span><span class="tt fitt" data-k="tt"></span><span class="fn fitt" data-k="fn"></span></div>
       <div class="g" data-k="g">
@@ -1691,6 +1700,9 @@ function tplData(){ const c=clone(S.cfg); return {title:S.title,subtitle:S.subti
 function applyTpl(id,table){ fetch('/api/templates/'+id+'/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table})})
   .then(r=>r.json()).then(j=>{ if(!j.ok) throw j; toast(`Шаблон применён: столов ${j.applied}`+(j.busy&&j.busy.length?` (идёт матч, вид игры не меняли: ${j.busy.join(', ')})`:'')); })
   .catch(j=>toast((j&&j.error)||'Не удалось применить',true)); }
+let bbN=0;
+function bbPlay(c){ bbN++; (c||document).querySelectorAll('img[data-bb]').forEach(i=>i.src='/brand/bb-logo-anim.svg?r='+bbN); } // заново проиграть анимацию логотипа
+setInterval(()=>{ document.querySelectorAll('.stage.bb').forEach(st=>bbPlay(st)); },60000);
 function updateStage(c,first){
   if(!c.querySelector('.stage')){ c.innerHTML=skeleton(); c._prev={}; first=true; }
   const st=c.querySelector('.stage'); fit(c);
@@ -1742,7 +1754,9 @@ function updateStage(c,first){
   st.classList.toggle('tk',tkOn); updTicker(c,tkOn);
   if(scr==='bracket'&&Date.now()-brT>15000) loadBracket();
   sparks(c,scr==='winner'&&winner()>=0);
-  c._scr=scr;
+  c._scr=scr; st.dataset.scr=scr;
+  { const bb=!isPro()&&!locked()&&scr!=='hidden'; /* BASIC: в эфире логотип Billiard Base */
+    if(bb&&!st.classList.contains('bb')) bbPlay(c); st.classList.toggle('bb',bb); }
   const apply=()=>c.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.dataset.s===scr));
   if(first) requestAnimationFrame(()=>requestAnimationFrame(apply)); else apply();
   fitText(c); clearTimeout(c._ft); c._ft=setTimeout(()=>fitText(c),900);
