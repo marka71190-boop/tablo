@@ -83,6 +83,7 @@ input[type=file].in{padding:8px;font-size:14px}
 .pb{font:600 12px 'Roboto Condensed';letter-spacing:1px;text-transform:uppercase;border-radius:6px;padding:3px 8px;border:1px solid #c9a14a;color:#f1d58a;background:#2c2510}
 .pb.basic{border-color:#4b5672;color:#cfd6e6;background:#141d33}.pb.none{border-color:#8a1426;color:#ffb3bd;background:#3a0b16}
 body.club #addTable,body.club [data-tab=settings]{display:none!important} /* клуб: столы и резервные копии ведёт администратор */
+[hidden]{display:none!important}
 </style>
 <script src="/js/tour.js?v=1" defer></script>
 </head>
@@ -354,7 +355,7 @@ async function loadMe(){
   if(me.admin&&me.club&&me.club.id!=='main') w+=`<div class="warn">Вы в клубе <b>${esc(me.club.name)}</b> как администратор. <a href="#" id="backMain" style="color:#c9a14a">Вернуться в свой клуб</a></div>`;
   if(me.defaultPassword) w+='<div class="warn"><b>Пароль по умолчанию «admin».</b> Задайте свой пароль в переменной окружения ADMIN_PASSWORD в настройках приложения Timeweb.</div>';
   if(me.storage!=='postgres') w+='<div class="warn"><b>База данных не подключена.</b> Timeweb удаляет файлы при каждом новом деплое, поэтому игроки и история пропадут при обновлении сайта. Подключите PostgreSQL (переменная DATABASE_URL) или скачивайте резервную копию в «Настройках».</div>';
-  if(!me.admin){ $('warns').innerHTML=w; return; }
+  if(!me.admin){ $('warns').innerHTML=''; return; } // клубу технические предупреждения сервера не нужны
   $('warns').innerHTML=w;
   const bm=$('backMain'); if(bm) bm.onclick=async e=>{ e.preventDefault(); await api('/api/admin/as',{method:'POST',body:{club:'main'}}); location.reload(); };
   $('storageInfo').innerHTML=me.storage==='postgres'?'Данные хранятся в базе PostgreSQL — они сохраняются при обновлениях сайта.':'Данные хранятся в файле на сервере. Подключите PostgreSQL, чтобы они не пропадали при обновлении.';

@@ -28,6 +28,8 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
 .form label,.ef label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#aab4cb;min-width:0}
 .cn{font:600 22px Oswald;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px;align-items:center}
 .tag{font:500 12px 'Roboto Condensed';letter-spacing:1px;text-transform:uppercase;background:#2c2510;color:#f1d58a;border:1px solid #c9a14a;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.meta a{color:#75F9B7}
+.tag.reg{background:rgba(117,249,183,.12);color:#75F9B7;border-color:rgba(117,249,183,.5)}
 .meta{color:#8590aa;font-size:14px;margin:6px 0 12px;line-height:1.5}
 .meta b{color:#e9edf5;font-weight:600}
 .ef{display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
@@ -98,6 +100,17 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
   </div>
 
   <div class="card" style="margin-top:12px">
+    <h3>Регистрация клубов</h3>
+    <p class="muted" style="margin-bottom:10px">Страница <a href="/register" target="_blank" style="color:#75F9B7">/register</a> — клуб сам создаёт аккаунт и столы. Новые клубы появятся в списке выше с пометкой «зарегистрировался сам» и телефоном.</p>
+    <form class="cts" id="reg">
+      <label style="flex-direction:row;align-items:center;gap:8px;font-size:15px;color:#e9edf5"><input type="checkbox" name="regOpen"> Регистрация открыта</label>
+      <label>Пробных дней (0 — без пробы)<input class="in" name="trialDays" type="number" min="0" max="14"></label>
+      <label>Тариф пробных дней<select class="in" name="trialTier"><option value="basic">BASIC</option><option value="pro">PRO</option><option value="ultra">ULTRA</option></select></label>
+      <button class="btn g">Сохранить</button>
+    </form>
+  </div>
+
+  <div class="card" style="margin-top:12px">
     <h3>Контакты для кнопки «Продлить»</h3>
     <p class="muted" style="margin-bottom:10px">Показываются клубу, когда оплаченные дни закончились. Пустые поля не показываются.</p>
     <form class="cts" id="cts">
@@ -135,7 +148,7 @@ async function load(){
   CLUBS=await api('/api/admin/clubs');
   $('clubs').innerHTML=CLUBS.map(c=>`<div class="card" data-id="${c.id}">
     <div class="cn"><span>${esc(c.name)}</span>${c.forever?'<span class="tag">ваш клуб · бессрочно</span>':''}</div>
-    <div class="meta">Логин: <b>${c.login?esc(c.login):'— (вход только через админку)'}</b><br>Часовой пояс: <b>${esc(tzName(c.tz))}</b> · столов: <b>${c.tables}</b></div>
+    <div class="meta">Логин: <b>${c.login?esc(c.login):'— (вход только через админку)'}</b><br>Часовой пояс: <b>${esc(tzName(c.tz))}</b> · столов: <b>${c.tables}</b>${c.self?`<br><span class="tag reg">зарегистрировался сам · ${new Date(c.created).toLocaleDateString('ru-RU')}</span> ${esc([c.city,c.person].filter(Boolean).join(', '))}${c.phone?` · <a href="tel:${esc(c.phone.replace(/[^\d+]/g,''))}">${esc(c.phone)}</a>`:''}`:''}</div>
     <div class="row">
       <button class="btn sm" data-as="${c.id}">Войти в клуб</button>
       <button class="btn s sm" data-ed>✎ Изменить</button>
@@ -164,7 +177,9 @@ $('clubs').onclick=async e=>{
   if(b.dataset.days) openDays(b.dataset.days);
   if(b.dataset.del) confirmBtn(b,async()=>{ await api('/api/admin/clubs/'+b.dataset.del,{method:'DELETE'}); toast('Клуб удалён'); load(); },'Удалить клуб и все его данные?');
 };
-async function loadCts(){ const s=await api('/api/admin/settings'); const f=$('cts'); ['tg','wa','phone'].forEach(k=>f[k].value=s[k]||''); }
+async function loadCts(){ const s=await api('/api/admin/settings'); const f=$('cts'); ['tg','wa','phone'].forEach(k=>f[k].value=s[k]||'');
+  const g=$('reg'); g.regOpen.checked=s.regOpen!==false; g.trialDays.value=s.trialDays||0; g.trialTier.value=s.trialTier||'pro'; }
+$('reg').onsubmit=async e=>{ e.preventDefault(); const g=e.target; await api('/api/admin/settings',{method:'PUT',body:{regOpen:g.regOpen.checked,trialDays:+g.trialDays.value||0,trialTier:g.trialTier.value}}); toast('Регистрация сохранена'); };
 $('cts').onsubmit=async e=>{ e.preventDefault(); await api('/api/admin/settings',{method:'PUT',body:Object.fromEntries(new FormData(e.target))}); toast('Контакты сохранены'); };
 $('toMain').onclick=async e=>{ e.preventDefault(); await api('/api/admin/as',{method:'POST',body:{club:'main'}}); location.href='/'; };
 $('logout').onclick=async()=>{ await fetch('/api/logout'); location.href='/login'; };
