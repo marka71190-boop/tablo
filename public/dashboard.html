@@ -84,12 +84,13 @@ input[type=file].in{padding:8px;font-size:14px}
 .pb.basic{border-color:#4b5672;color:#cfd6e6;background:#141d33}.pb.none{border-color:#8a1426;color:#ffb3bd;background:#3a0b16}
 body.club #addTable,body.club [data-tab=settings]{display:none!important} /* клуб: столы и резервные копии ведёт администратор */
 </style>
+<script src="/js/tour.js?v=1" defer></script>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1><img class="bbl" src="/brand/bb-logo.svg" alt="Billiard Base"> <span id="clubName" style="color:#c9a14a;font-size:.7em;letter-spacing:1px"></span></h1>
-    <span style="display:flex;gap:8px"><a class="btn s sm" id="toAdmin" href="/admin" hidden>Админка</a><button class="btn s sm" id="logout">Выйти</button></span>
+    <span style="display:flex;gap:8px"><button class="btn s sm" id="tourBtn">❓ Обучение</button><a class="btn s sm" id="toAdmin" href="/admin" hidden>Админка</a><button class="btn s sm" id="logout">Выйти</button></span>
   </header>
   <div id="warns"></div>
   <nav class="tabs">
@@ -492,12 +493,36 @@ $('brExport').onclick=async()=>{
 };
 $('brClear').onclick=e=>confirmBtn(e.target,async()=>{ await api('/api/bracket',{method:'DELETE'}); BRK=null; renderBr(); toast('Сетка очищена'); },'Точно очистить?');
 
+/* ---------- обучение (тур по странице столов) ---------- */
+const TIER_RANK={basic:1,pro:2,ultra:3};
+function clubTier(){ let best=''; (TABLES||[]).forEach(t=>{ const p=t.plan||{}, k=p.forever?'ultra':p.tier; if(k&&(TIER_RANK[k]||0)>(TIER_RANK[best]||0)) best=k; }); return best; }
+function dashTour(){
+  const tr=clubTier(), pro=tr==='pro'||tr==='ultra';
+  showTab('tables');
+  const steps=[
+    {logo:1,title:'Добро пожаловать!',text:`<p>Это <b>Billiard Base</b> — табло для трансляций бильярда.</p><p>${tr?`Ваш тариф сегодня: <b>${TN[tr]}</b>.`:'Сегодня столы не оплачены — подписку продлевает администратор.'}</p><p class="mut">За пару минут покажем, как вывести табло в эфир и вести матч.</p>`},
+    {el:'#tables .card',title:'Ваши столы',text:'<p>Каждая карточка — отдельный стол со своим табло. Здесь виден тариф стола на сегодня и текущий счёт.</p>'},
+    {el:'#tables .card [data-copy]',title:'Табло в OBS',text:'<p>Нажмите — ссылка на табло скопируется.</p><p>В <b>OBS</b> или <b>Streamlabs</b>: «Источники» → «+» → <b>«Браузер»</b> → вставьте ссылку, ширина <b>1920</b>, высота <b>1080</b>.</p><p class="mut">Фон у табло прозрачный — оно встанет поверх видео со стола.</p>'},
+    {el:'[data-tab=players]',title:'Игроки',text:pro?'<p>Добавьте игроков клуба с <b>фото</b> и <b>фото в полный рост</b> — на пульте их можно выбрать одним нажатием, и фото сами появятся на табло.</p><p class="mut">Фото в полный рост: вертикальное, около 1100×2200, лучше PNG без фона.</p>':'<p>Добавьте игроков клуба — на пульте их можно выбрать из списка, а не вписывать каждый раз.</p><p class="mut">Фото игроков на табло — в тарифе PRO.</p>'},
+    {el:'[data-tab=bracket]',when:()=>pro,title:'Турнирная сетка',text:'<p>Загрузите сетку из Excel — результаты сохранённых матчей попадут в неё сами, победитель пройдёт дальше.</p>'},
+    {el:'[data-tab=history]',when:()=>pro,title:'История матчей',text:'<p>Все сохранённые матчи со счётом и полной статистикой игроков.</p>'},
+    {el:'#tables .card a.btn',title:'Дальше — пульт',text:'<p>Откройте <b>пульт</b> стола — там покажем, как вести матч.</p><p class="mut">Повторить обучение — кнопка «Обучение» вверху.</p>',done:'Понятно'}
+  ];
+  Tour.run(steps,{onEnd:()=>{ api('/api/tour',{method:'POST',body:{k:'dash'}}).catch(()=>{}); }});
+}
+$('tourBtn').onclick=()=>{ if(!TABLES) return; dashTour(); };
+async function autoTour(){ // при первом входе клуба
+  if(!ME||ME.admin||!ME.club||(ME.tour&&ME.tour.dash)) return;
+  await loadTables().catch(()=>{});
+  if(ME&&!ME.admin&&ME.club&&!(ME.tour&&ME.tour.dash)&&TABLES&&TABLES.length) dashTour();
+}
+
 $('logout').onclick=async()=>{ await fetch('/api/logout'); location.href='/login'; };
 
-loadMe();
+loadMe().then(autoTour);
 document.querySelector('#addPlayer [data-form]').innerHTML=formHTML();
 {const h=(location.hash||'').slice(1); showTab(['tables','players','bracket','history','settings'].includes(h)?h:'tables');}
-setInterval(()=>{ if($('v-tables').classList.contains('act')&&!document.querySelector('#tables .editing')) loadTables().catch(()=>{}); },5000);
+setInterval(()=>{ if(!(window.Tour&&Tour.active())&&$('v-tables').classList.contains('act')&&!document.querySelector('#tables .editing')) loadTables().catch(()=>{}); },5000);
 </script>
 </body>
 </html>
