@@ -17,6 +17,7 @@ p{color:#8590aa;font-size:14px;margin-bottom:22px}
 input{width:100%;background:#070b16;border:1px solid #26314f;color:#fff;border-radius:10px;padding:14px;font:inherit;font-size:17px}
 button{width:100%;margin-top:14px;border:0;border-radius:10px;padding:14px;font:600 18px Oswald;text-transform:uppercase;letter-spacing:1px;color:#fff;background:#e4002b;cursor:pointer}
 .err{color:#ff8a99;font-size:14px;min-height:20px;margin-top:10px}
+.alt{margin-top:6px;text-align:center;font-size:14px;color:#8590aa}.alt a{color:#75F9B7}
 </style>
 </head>
 <body>
@@ -27,6 +28,7 @@ button{width:100%;margin-top:14px;border:0;border-radius:10px;padding:14px;font:
   <input type="password" id="pw" placeholder="Пароль" autocomplete="current-password" autofocus>
   <button type="submit">Войти</button>
   <div class="err" id="err"></div>
+  <div class="alt">Нет аккаунта? <a href="/register">Зарегистрировать клуб</a></div>
 </form>
 <script>
 document.getElementById('f').addEventListener('submit',async e=>{

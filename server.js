@@ -174,6 +174,10 @@ function broadcastPoll(id) {
   for (const c of clients) if (c.table === id && c.readyState === 1) c.send(msg);
 }
 
+function sidCookie(req, tag) {
+  const secure = (req.headers['x-forwarded-proto'] || '').includes('https') ? '; Secure' : '';
+  return [`sid=${makeToken(tag)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 60}${secure}`, 'as=; Path=/; Max-Age=0'];
+}
 /* login rate limit */
 const tries = new Map();
 function limited(ip, max = 10) {
@@ -194,7 +198,28 @@ function checkPw(c, pw) {
   const a = Buffer.from(hashPw(pw, c.salt)), b = Buffer.from(c.hash);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
-const pubClub = (c) => ({ id: c.id, name: c.name, login: c.login || '', tz: c.tz || 'Europe/Moscow', forever: !!c.forever, created: c.created, tables: tablesOf(c.id).length });
+const pubClub = (c) => ({ id: c.id, name: c.name, login: c.login || '', tz: c.tz || 'Europe/Moscow', forever: !!c.forever, created: c.created, tables: tablesOf(c.id).length, self: !!c.self, phone: c.phone || '', person: c.person || '', city: c.city || '' });
+
+// новый клуб: из админки или самостоятельная регистрация (self). Возвращает клуб или { error }
+function createClub(b, maxTables, self) {
+  const list = clubs(), login = clean(b.login, 40).toLowerCase();
+  if (!clean(b.name)) return { error: 'Впишите название клуба' };
+  if (!/^[a-z0-9_.-]{3,40}$/.test(login)) return { error: 'Логин: латиница, цифры, точка, дефис — от 3 символов' };
+  if (login === 'admin' || list.some(c => (c.login || '').toLowerCase() === login)) return { error: 'Такой логин уже занят' };
+  if (String(b.password || '').length < 6) return { error: 'Пароль — не короче 6 символов' };
+  if (String(b.password).length > 200) return { error: 'Слишком длинный пароль' };
+  let id; do id = uid(6).toLowerCase().replace(/[^a-z0-9]/g, ''); while (!id || clubById(id) || id === MAIN);
+  const c = { id, name: clean(b.name), login, tz: TZ_OK(clean(b.tz, 60)), created: Date.now() };
+  if (self) { c.self = true; c.phone = clean(b.phone, 40); c.person = clean(b.person, 60); c.city = clean(b.city, 60); }
+  setPw(c, b.password); list.push(c); set('clubs', list);
+  const n = Math.max(self ? 1 : 0, Math.min(maxTables, parseInt(b.tables) || 0)), tl = [];
+  for (let k = 1; k <= n; k++) { indexTables(); tl.push({ id: newTableId(), name: 'Стол ' + k, createdAt: Date.now() }); tl.forEach(t => tableClub.set(t.id, id)); }
+  setTables(id, tl);
+  return c;
+}
+function TZ_OK(tz) { try { if (tz) { new Intl.DateTimeFormat('en', { timeZone: tz }); return tz; } } catch (e) {} return 'Europe/Moscow'; }
+// настройки регистрации: открыта ли, сколько пробных дней и какого тарифа
+function regCfg() { const st = get('settings', {}); return { open: st.regOpen !== false, trialDays: Math.max(0, Math.min(14, parseInt(st.trialDays) || 0)), trialTier: TIERS.includes(st.trialTier) ? st.trialTier : 'pro' }; }
 
 /* ===================== тарифы по дням ===================== */
 // цена за один стол на один игровой день; у ULTRA — пакетная скидка по числу столов в день и +5 п.п. за заказ на 2+ дня
@@ -394,13 +419,32 @@ async function api(req, res, url) {
       if (c && checkPw(c, b.password || '')) tag = 'c-' + c.id + '-' + (c.ver || 0);
     }
     if (!tag) { tries.get(ip).push(Date.now()); return json(res, { error: login ? 'Неверный логин или пароль' : 'Неверный пароль' }, 403); }
-    const secure = (req.headers['x-forwarded-proto'] || '').includes('https') ? '; Secure' : '';
-    return send(res, 200, { ok: true, admin: tag === 'a' }, undefined, { 'Set-Cookie': [`sid=${makeToken(tag)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 60}${secure}`, 'as=; Path=/; Max-Age=0'] });
+    return send(res, 200, { ok: true, admin: tag === 'a' }, undefined, { 'Set-Cookie': sidCookie(req, tag) });
+  }
+  // самостоятельная регистрация клуба
+  if (p === '/api/register' && m === 'GET') { const r = regCfg(); return json(res, { open: r.open, trialDays: r.trialDays, trialTier: r.trialTier, price: PRICE }); }
+  if (p === '/api/register' && m === 'POST') {
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const rc = regCfg(); if (!rc.open) return json(res, { error: 'Регистрация сейчас закрыта — напишите нам' }, 403);
+    if (limited('reg:' + ip, 3)) return json(res, { error: 'Слишком много регистраций. Подождите 10 минут.' }, 429);
+    const b = await readBody(req);
+    if (b.website) return json(res, { error: 'bad' }, 400); // ловушка для ботов
+    const phone = clean(b.phone, 40);
+    if ((phone.match(/\d/g) || []).length < 7) return json(res, { error: 'Укажите телефон для связи' }, 400);
+    const c = createClub(b, 10, true); if (c.error) return json(res, c, 400);
+    (tries.get('reg:' + ip) || tries.set('reg:' + ip, []).get('reg:' + ip)).push(Date.now());
+    if (rc.trialDays) { // пробные дни на все столы, начиная с сегодняшнего игрового дня
+      const items = [], d0 = new Date(gameDay(c.tz) + 'T12:00:00Z');
+      for (let k = 0; k < rc.trialDays; k++) { const d = new Date(d0.getTime() + k * 864e5).toISOString().slice(0, 10); for (const t of tablesOf(c.id)) items.push({ table: t.id, date: d, tier: rc.trialTier }); }
+      applyDays(c.id, items);
+    }
+    console.log('register club', c.id, c.login);
+    return send(res, 200, { ok: true, club: pubClub(c) }, undefined, { 'Set-Cookie': sidCookie(req, 'c-' + c.id + '-' + (c.ver || 0)) });
   }
   if (p === '/api/logout') return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': ['sid=; Path=/; Max-Age=0', 'as=; Path=/; Max-Age=0'] });
   if (p === '/api/me') {
     const x = sess(req), c = x ? clubById(clubOf(req)) : null;
-    return json(res, { auth: !!x, admin: !!x && x.role === 'admin', club: c ? { id: c.id, name: c.name } : null, storage: store.kind, defaultPassword: !process.env.ADMIN_PASSWORD, tour: c ? get('tour:' + c.id, {}) : {} });
+    return json(res, { auth: !!x, admin: !!x && x.role === 'admin', club: c ? { id: c.id, name: c.name } : null, storage: store.kind, defaultPassword: !!x && x.role === 'admin' && !process.env.ADMIN_PASSWORD, tour: c ? get('tour:' + c.id, {}) : {} });
   }
   // обучение: какие туры клуб уже прошёл (страница столов, пульт)
   if (p === '/api/tour' && m === 'POST') {
@@ -462,19 +506,8 @@ async function api(req, res, url) {
     if (!admin) return noAdmin();
     if (p === '/api/admin/clubs' && m === 'GET') return json(res, clubs().map(pubClub));
     if (p === '/api/admin/clubs' && m === 'POST') {
-      const b = await readBody(req), list = clubs();
-      const login = clean(b.login, 40).toLowerCase();
-      if (!clean(b.name)) return json(res, { error: 'Впишите название клуба' }, 400);
-      if (!/^[a-z0-9_.-]{3,40}$/.test(login)) return json(res, { error: 'Логин: латиница, цифры, точка, дефис — от 3 символов' }, 400);
-      if (login === 'admin' || list.some(c => (c.login || '').toLowerCase() === login)) return json(res, { error: 'Такой логин уже есть' }, 400);
-      if (String(b.password || '').length < 6) return json(res, { error: 'Пароль — не короче 6 символов' }, 400);
-      let id; do id = uid(6).toLowerCase().replace(/[^a-z0-9]/g, ''); while (!id || clubById(id) || id === MAIN);
-      const c = { id, name: clean(b.name), login, tz: clean(b.tz, 60) || 'Europe/Moscow', created: Date.now() };
-      setPw(c, b.password); list.push(c); set('clubs', list);
-      const n = Math.max(0, Math.min(20, parseInt(b.tables) || 0)), tl = [];
-      for (let k = 1; k <= n; k++) { indexTables(); tl.push({ id: newTableId(), name: 'Стол ' + k, createdAt: Date.now() }); tl.forEach(t => tableClub.set(t.id, id)); }
-      setTables(id, tl);
-      return json(res, pubClub(c));
+      const r = createClub(await readBody(req), 20);
+      return r.error ? json(res, r, 400) : json(res, pubClub(r));
     }
     if ((mm = /^\/api\/admin\/clubs\/([\w]+)$/.exec(p))) {
       const list = clubs(), c = list.find(x => x.id === mm[1]); if (!c) return json(res, { error: 'Клуб не найден' }, 404);
@@ -543,6 +576,9 @@ async function api(req, res, url) {
     if (p === '/api/admin/settings' && m === 'PUT') {
       const b = await readBody(req), st = get('settings', {});
       for (const k of ['tg', 'wa', 'phone']) if (b[k] != null) st[k] = clean(b[k], 80);
+      if (b.regOpen != null) st.regOpen = !!b.regOpen;
+      if (b.trialDays != null) st.trialDays = Math.max(0, Math.min(14, parseInt(b.trialDays) || 0));
+      if (b.trialTier != null && TIERS.includes(b.trialTier)) st.trialTier = b.trialTier;
       set('settings', st); return json(res, st);
     }
     return json(res, { error: 'not found' }, 404);
@@ -707,6 +743,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p.startsWith('/fonts/') || p.startsWith('/js/') || p.startsWith('/brand/')) return serveFile(res, p, true);
     if (p === '/login') return serveFile(res, 'login.html');
+    if (p === '/register') return authed(req) && !isAdmin(req) ? send(res, 302, '', 'text/plain', { Location: '/' }) : serveFile(res, 'register.html');
     if ((mm = /^\/o\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html');
     if ((mm = /^\/k\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html'); // экран комментатора (только просмотр)
     if ((mm = /^\/s\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html'); // звук на колонку (только просмотр)
