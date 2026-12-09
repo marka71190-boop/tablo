@@ -7,7 +7,7 @@
 <link href="/fonts/fonts.css" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{min-height:100vh;display:grid;place-items:center;font-family:'Roboto Condensed',system-ui,sans-serif;color:#e9edf5;
+body{min-height:100vh;display:grid;grid-template-rows:1fr auto;place-items:center;font-family:'Roboto Condensed',system-ui,sans-serif;color:#e9edf5;
   background:radial-gradient(ellipse at 50% 30%,#1f7445 0,#0e3f27 40%,#05140d 100%);padding:20px}
 .box{width:100%;max-width:460px;background:rgba(9,14,32,.94);border:1px solid #1d2742;border-radius:16px;padding:28px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
 .bbh{margin:0 0 14px;line-height:0}.bbh img{width:100%;max-width:300px;height:auto}
@@ -27,7 +27,7 @@ button{width:100%;margin-top:14px;border:0;border-radius:10px;padding:14px;font:
 button:disabled{opacity:.6;cursor:wait}
 .err{color:#ff8a99;font-size:14px;min-height:20px;margin-top:10px}
 .alt{margin-top:8px;text-align:center;font-size:14px;color:#8590aa}.alt a{color:#75F9B7}
-.closed{display:none}
+.agree{flex-direction:row;align-items:flex-start;gap:10px;margin-top:12px;font-size:13px;line-height:1.4;color:#aab4cb;cursor:pointer}.agree input{width:18px;height:18px;flex:none;margin-top:1px;accent-color:#75F9B7}.agree a{color:#75F9B7}
 @media(max-width:480px){fieldset{grid-template-columns:1fr}label.w{grid-column:auto}.box{padding:20px}}
 </style>
 </head>
@@ -52,6 +52,7 @@ button:disabled{opacity:.6;cursor:wait}
     <label>Логин<input name="login" maxlength="40" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="piramida" required><small>Латиница, цифры, точка, дефис</small></label>
     <label>Пароль<input name="password" type="password" autocomplete="new-password" placeholder="от 6 символов" required></label>
   </fieldset>
+  <label class="agree"><input type="checkbox" name="agree" id="agree"> <span>Даю согласие на обработку персональных данных в соответствии с <a href="/privacy" target="_blank">Политикой обработки персональных данных</a></span></label>
   <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
   <button type="submit" id="go">Создать аккаунт</button>
   </div>
@@ -84,6 +85,7 @@ f.addEventListener('submit',async e=>{
   if((b.phone.match(/\d/g)||[]).length<7) return err.textContent='Укажите телефон для связи';
   if(!/^[a-z0-9_.-]{3,40}$/.test(b.login)) return err.textContent='Логин: латиница, цифры, точка, дефис — от 3 символов';
   if(b.password.length<6) return err.textContent='Пароль — не короче 6 символов';
+  if(!$('agree').checked) return err.textContent='Нужно согласие на обработку персональных данных'; b.agree=true;
   $('go').disabled=true;
   try{
     const r=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
@@ -93,5 +95,7 @@ f.addEventListener('submit',async e=>{
   }catch(_){ err.textContent='Нет связи с сервером'; $('go').disabled=false; }
 });
 </script>
+<footer class="legal"></footer>
+<script src="/js/legal.js?v=1"></script>
 </body>
 </html>

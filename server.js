@@ -210,7 +210,7 @@ function createClub(b, maxTables, self) {
   if (String(b.password).length > 200) return { error: 'Слишком длинный пароль' };
   let id; do id = uid(6).toLowerCase().replace(/[^a-z0-9]/g, ''); while (!id || clubById(id) || id === MAIN);
   const c = { id, name: clean(b.name), login, tz: TZ_OK(clean(b.tz, 60)), created: Date.now() };
-  if (self) { c.self = true; c.phone = clean(b.phone, 40); c.person = clean(b.person, 60); c.city = clean(b.city, 60); }
+  if (self) { c.self = true; c.agreedAt = Date.now(); c.phone = clean(b.phone, 40); c.person = clean(b.person, 60); c.city = clean(b.city, 60); }
   setPw(c, b.password); list.push(c); set('clubs', list);
   const n = Math.max(self ? 1 : 0, Math.min(maxTables, parseInt(b.tables) || 0)), tl = [];
   for (let k = 1; k <= n; k++) { indexTables(); tl.push({ id: newTableId(), name: 'Стол ' + k, createdAt: Date.now() }); tl.forEach(t => tableClub.set(t.id, id)); }
@@ -429,6 +429,7 @@ async function api(req, res, url) {
     if (limited('reg:' + ip, 3)) return json(res, { error: 'Слишком много регистраций. Подождите 10 минут.' }, 429);
     const b = await readBody(req);
     if (b.website) return json(res, { error: 'bad' }, 400); // ловушка для ботов
+    if (b.agree !== true) return json(res, { error: 'Нужно согласие на обработку персональных данных' }, 400);
     const phone = clean(b.phone, 40);
     if ((phone.match(/\d/g) || []).length < 7) return json(res, { error: 'Укажите телефон для связи' }, 400);
     const c = createClub(b, 10, true); if (c.error) return json(res, c, 400);
@@ -743,6 +744,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p.startsWith('/fonts/') || p.startsWith('/js/') || p.startsWith('/brand/')) return serveFile(res, p, true);
     if (p === '/login') return serveFile(res, 'login.html');
+    if (p === '/privacy') return serveFile(res, 'privacy.html');
     if (p === '/register') return authed(req) && !isAdmin(req) ? send(res, 302, '', 'text/plain', { Location: '/' }) : serveFile(res, 'register.html');
     if ((mm = /^\/o\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html');
     if ((mm = /^\/k\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html'); // экран комментатора (только просмотр)
