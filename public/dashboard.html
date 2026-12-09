@@ -525,5 +525,7 @@ document.querySelector('#addPlayer [data-form]').innerHTML=formHTML();
 {const h=(location.hash||'').slice(1); showTab(['tables','players','bracket','history','settings'].includes(h)?h:'tables');}
 setInterval(()=>{ if(!(window.Tour&&Tour.active())&&$('v-tables').classList.contains('act')&&!document.querySelector('#tables .editing')) loadTables().catch(()=>{}); },5000);
 </script>
+<footer class="legal"></footer>
+<script src="/js/legal.js?v=1"></script>
 </body>
 </html>
