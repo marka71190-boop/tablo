@@ -400,7 +400,14 @@ async function api(req, res, url) {
   if (p === '/api/logout') return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': ['sid=; Path=/; Max-Age=0', 'as=; Path=/; Max-Age=0'] });
   if (p === '/api/me') {
     const x = sess(req), c = x ? clubById(clubOf(req)) : null;
-    return json(res, { auth: !!x, admin: !!x && x.role === 'admin', club: c ? { id: c.id, name: c.name } : null, storage: store.kind, defaultPassword: !process.env.ADMIN_PASSWORD });
+    return json(res, { auth: !!x, admin: !!x && x.role === 'admin', club: c ? { id: c.id, name: c.name } : null, storage: store.kind, defaultPassword: !process.env.ADMIN_PASSWORD, tour: c ? get('tour:' + c.id, {}) : {} });
+  }
+  // обучение: какие туры клуб уже прошёл (страница столов, пульт)
+  if (p === '/api/tour' && m === 'POST') {
+    if (!authed(req)) return json(res, { error: 'auth' }, 401);
+    const b = await readBody(req), id = clubOf(req), k = String(b.k || '');
+    if (!['dash', 'panel'].includes(k)) return json(res, { error: 'bad' }, 400);
+    const t = get('tour:' + id, {}); t[k] = Date.now(); set('tour:' + id, t); return json(res, t);
   }
 
   // public read of a table state (polling fallback for overlay)

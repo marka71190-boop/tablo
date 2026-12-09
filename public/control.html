@@ -620,6 +620,7 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
   .full2{grid-column:auto}
 }
 </style>
+<script src="/js/tour.js?v=1" defer></script>
 </head>
 <body>
 
@@ -656,7 +657,7 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
 <div id="panel">
   <div class="top">
     <h1 style="display:flex;align-items:center;gap:12px"><img src="/brand/bb-logo.svg" alt="Billiard Base" style="height:34px;width:auto;display:block"> <span style="color:#8590aa;font-size:.8em">Табло</span></h1>
-    <span style="display:flex;gap:8px"><button class="modebtn" id="toCompact">📱 Компактный режим</button><a class="lnk" id="openOv" href="#overlay" target="_blank" rel="noopener">Открыть табло ↗</a></span>
+    <span style="display:flex;gap:8px"><button class="modebtn" id="tourBtn">❓ Обучение</button><button class="modebtn" id="toCompact">📱 Компактный режим</button><a class="lnk" id="openOv" href="#overlay" target="_blank" rel="noopener">Открыть табло ↗</a></span>
   </div>
 
   <div class="card2 links">
@@ -2251,6 +2252,42 @@ if(!isOverlay()){
   $('spkTestBtn').onclick=()=>{ if(!isPro()){ toast('Звук на колонку — в тарифе PRO',true); return; } S.spkT=Date.now(); save(); if(spkHere()) spkTest(); toast('Проверка звука отправлена'); };
 }
 
+/* ---- обучение: тур по пульту (по тарифу стола) ---- */
+let ME=null;
+function panelTour(){
+  if(!window.Tour||!S) return;
+  const pro=isPro(), simple=!!S.cfg.simple, tr=tier(), lk=id=>()=>{ const e=$(id); return e&&e.closest('.lk'); }, lb=id=>()=>{ const e=$(id); return e&&e.closest('label'); };
+  const sum=id=>()=>{ const e=$(id); const d=e&&e.closest('details'); return d&&d.querySelector('summary'); };
+  const steps=[
+    {logo:1,title:'Это пульт стола',text:`<p>Всё, что вы нажимаете здесь, <b>сразу появляется на табло</b> в эфире.</p><p>Тариф стола сегодня: <b>${TIER_NAME[tr]||'—'}</b>.</p>`},
+    {el:lk('obsUrl'),title:'Ссылка для OBS',text:'<p>Скопируйте и добавьте в OBS или Streamlabs как источник <b>«Браузер»</b> с размером из подписи. Табло подстроится под сцену.</p>'},
+    {el:'#gameBar',title:'Вид игры',text:'<p>Пирамида по партиям или длинная свободная пирамида, и до скольких побед или очков играете.</p>'},
+    {el:'#pv',title:'Предпросмотр эфира',text:'<p>Так табло выглядит в эфире прямо сейчас.</p>'},
+    {el:'#scrSeg',title:'Что показать в эфире',text:pro?'<p>Плашка счёта, статистика партии и матча, VS, победитель, перерыв, сетка и другие экраны. <b>«Скрыть»</b> убирает всё с экрана.</p>':'<p>Плашка счёта, статистика и перерыв. <b>«Скрыть»</b> убирает всё с экрана.</p><p class="mut">Экраны VS, победитель, сетка и мини-счёт — в тарифе PRO.</p>'},
+    {el:'.card2 .turn',when:()=>!simple,title:'Чей удар',text:pro?'<p>Подсвечен игрок, который бьёт — нажмите на имя, чтобы передать ход.</p><p>Таймер удара запускается заново после каждого удара. <b>Пробел</b> — пауза.</p>':'<p>Подсвечен игрок, который бьёт — нажмите на имя, чтобы передать ход.</p>'},
+    {el:'#pcols',title:simple?'Счёт':'Отмечайте каждый удар',text:simple?'<p>Нажимайте <b>+1 / −1</b> у игрока — партия засчитается сама.</p>':'<p><b>Чужого, Своего, Случайный</b> — шар забит, серия продолжается.</p><p><b>Промах, Отыгрыш, Штраф</b> — ход переходит сопернику.</p><p class="mut">Шары, партии и статистика считаются сами.</p>'},
+    {el:lb('fSimple'),title:'Только счёт',text:'<p>Если статистика ударов не нужна — включите, останутся только кнопки счёта.</p>'},
+    {el:'#undoBtn',title:'Ошиблись?',text:'<p><b>«Отменить»</b> возвращает последнее действие. На компьютере — <b>Ctrl+Z</b>.</p>'},
+    {el:lb('pickA'),before:()=>Tour.openDetails('#pickA'),title:'Игроки матча',text:pro?'<p>Выберите игрока из базы — имя, флаг и фото подставятся сами. Или просто впишите имя.</p>':'<p>Выберите игрока из базы или впишите имя.</p>'},
+    {el:lb('fTm'),when:()=>pro,before:()=>Tour.openDetails('#fTm'),title:'Матч на время',text:'<p>Обратный отсчёт на табло. Когда время вышло — завершить матч, доиграть партию или <b>буллиты</b>.</p>'},
+    {el:sum('fSpkVol'),when:()=>pro,title:'Звук на колонку',text:'<p>Сигналы таймера удара, «осталось 5 минут», «время вышло» — с этого пульта или с отдельной страницы у колонки.</p>'},
+    {el:sum('fSpons'),when:()=>pro,title:'Логотип и спонсоры',text:'<p>Логотипы партнёров над плашкой счёта, в статистике и на заставке перерыва.</p>'},
+    {el:lk('commUrl'),when:()=>pro,title:'Экран комментатора',text:'<p>Откройте эту ссылку на ноутбуке или планшете комментатора — там вся статистика матча. В эфир не выводится.</p>'},
+    {el:'#toCompact',title:'С телефона',text:'<p><b>Компактный режим</b> — крупные кнопки, удобно вести матч одной рукой.</p>'},
+    {el:'#saveMatch',when:()=>pro,title:'Конец матча',text:'<p><b>«Сохранить матч»</b> — счёт и статистика уйдут в историю и в турнирную сетку, пульт подготовится к следующему матчу.</p>'},
+    {title:'Готово!',text:'<p>Можно начинать матч.</p><p class="mut">Повторить обучение — кнопка «Обучение» вверху пульта.</p>',done:'Начать'}
+  ];
+  Tour.run(steps,{onEnd:()=>{ if(ME){ ME.tour=ME.tour||{}; ME.tour.panel=Date.now(); } window.scrollTo({top:0,behavior:'smooth'}); fetch('/api/tour',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k:'panel'})}).catch(()=>{}); }});
+}
+if(!isOverlay()){
+  $('tourBtn').onclick=()=>panelTour();
+  fetch('/api/me').then(r=>r.json()).then(async j=>{ ME=j;
+    if(ME.admin||!ME.club||(ME.tour&&ME.tour.panel)) return; // показываем сами только клубу и только один раз
+    for(let k=0;k<60&&!(ready&&PLAN&&window.Tour);k++) await new Promise(r=>setTimeout(r,200));
+    if(ready&&PLAN&&!locked()&&!document.body.classList.contains('compact')) setTimeout(panelTour,600);
+  }).catch(()=>{});
+}
+
 /* ---- матч на время: решение оператора и буллиты ---- */
 function tmWatch(){
   if(isOverlay()||isComm()||!tmOn()||tmLeft()>0){ tmAsk=false; return; }
@@ -2438,7 +2475,7 @@ $('logBox').addEventListener('toggle',renderLog);
 /* ---- компактный режим ---- */
 const CMP_KEY='tablo.compact';
 const SCR_LIST=[['bug','Счёт'],['vs','VS'],['frame','Партия'],['match','Встреча'],['bracket','Сетка'],['break','Перерыв'],['winner','Победитель'],['spons','Спонсоры'],['side','Мини-счёт'],['chart','График'],['poll','Опрос'],['slides','Вставки'],['hidden','Скрыть']];
-function setCompact(on){ document.body.classList.toggle('compact',on); try{localStorage.setItem(CMP_KEY,on?'1':'0')}catch(_){} if(S) renderAll(); else fit($('pv')); }
+function setCompact(on){ document.body.classList.toggle('compact',on); try{localStorage.setItem(CMP_KEY,on?'1':'0')}catch(_){} if(S) renderAll(); else fit($('pv'));  if(!on&&ME&&!ME.admin&&ME.club&&!(ME.tour&&ME.tour.panel)&&!(window.Tour&&Tour.active())&&ready&&PLAN&&!locked()) setTimeout(panelTour,400); }
 $('toCompact').onclick=()=>setCompact(true); $('toFull').onclick=()=>setCompact(false);
 $('cScr').innerHTML=SCR_LIST.map(([v,n])=>`<option value="${v}">Экран: ${n}</option>`).join('');
 $('cScr').onchange=e=>setScreen(e.target.value);
