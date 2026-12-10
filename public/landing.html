@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billiard Base — табло и статистика для трансляций бильярда</title>
+<meta name="description" content="Табло счёта, статистика ударов, турнирная сетка и графика для трансляций русского бильярда. Работает в браузере, подключается к OBS за 5 минут, матч ведётся с телефона.">
+<meta property="og:title" content="Billiard Base — табло для трансляций бильярда">
+<meta property="og:description" content="Счёт, статистика и графика в эфире. Пульт с телефона, подключение к OBS за 5 минут.">
+<meta property="og:image" content="/land/bug.webp">
+<link rel="icon" href="/brand/bb-icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="/brand/bb-icon-180.png">
+<link href="/fonts/fonts.css" rel="stylesheet">
+<style>
+:root{--bg:#060a14;--bg2:#0b1222;--card:#0e1527;--line:#1d2742;--tx:#e9edf5;--mut:#8f9ab3;--mint:#75F9B7;--navy:#001788;--gold:#f1d58a}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{font-family:'Roboto Condensed',system-ui,sans-serif;background:var(--bg);color:var(--tx);font-size:17px;line-height:1.55;overflow-x:hidden}
+a{color:inherit}
+img{max-width:100%;height:auto;display:block}
+.w{max-width:1180px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:Oswald,sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.5px;line-height:1.12}
+h2{font-size:clamp(28px,4vw,42px);margin-bottom:14px}
+.lead{color:var(--mut);font-size:19px;max-width:720px}
+.kick{color:var(--mint);font:600 14px Oswald;letter-spacing:2.5px;text-transform:uppercase;margin-bottom:10px;display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:15px 26px;font:600 17px Oswald;letter-spacing:1px;text-transform:uppercase;text-decoration:none;border:0;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.p{background:var(--mint);color:var(--navy);box-shadow:0 10px 30px rgba(117,249,183,.25)}
+.btn.s{background:transparent;color:var(--tx);border:1px solid #2b3858}
+.btn.s:hover{border-color:var(--mint)}
+/* шапка */
+.top{position:sticky;top:0;z-index:20;background:rgba(6,10,20,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid rgba(29,39,66,.7)}
+.top .w{display:flex;align-items:center;gap:22px;height:66px}
+.top .lg img{height:36px;width:auto}
+.top nav{display:flex;gap:22px;margin-left:auto}
+.top nav a{text-decoration:none;color:#b8c2d8;font-size:16px}.top nav a:hover{color:var(--mint)}
+.top .act{display:flex;gap:10px}
+.top .btn{padding:10px 16px;font-size:15px}
+/* первый экран */
+.hero{position:relative;padding:70px 0 40px;overflow:hidden}
+.hero:before{content:'';position:absolute;inset:-200px -200px auto;height:700px;background:radial-gradient(ellipse at 30% 30%,rgba(117,249,183,.13),transparent 60%),radial-gradient(ellipse at 80% 10%,rgba(0,23,136,.55),transparent 60%);pointer-events:none}
+.hero .w{position:relative;display:grid;grid-template-columns:1.02fr 1fr;gap:40px;align-items:center}
+.hero .w>*,.panel .w>*{min-width:0}
+.hero h1{font-size:clamp(36px,5.4vw,64px);margin-bottom:18px}
+.hero h1 em{font-style:normal;color:var(--mint)}
+.hero .lead{margin-bottom:28px}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+.trial{margin-top:14px;color:#bff8da;font-size:15px}
+.trial:empty{display:none}
+.shot{position:relative}
+.shot .mon{border-radius:14px;overflow:hidden;border:1px solid #26314f;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.shot .ph{position:absolute;right:-14px;bottom:-34px;width:31%;border-radius:22px;overflow:hidden;border:6px solid #111827;box-shadow:0 20px 50px rgba(0,0,0,.7)}
+.shot .lbl{position:absolute;left:14px;top:14px;background:rgba(6,10,20,.8);border:1px solid #26314f;border-radius:999px;padding:4px 12px;font-size:13px;color:#c9d2e6;display:flex;gap:6px;align-items:center}
+.shot .lbl i{width:8px;height:8px;border-radius:50%;background:#ff3b4e;box-shadow:0 0 10px #ff3b4e;animation:bl 1.4s infinite}
+@keyframes bl{50%{opacity:.3}}
+/* факты */
+.facts{padding:56px 0 20px}
+.facts .w{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.fact{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px}
+.fact b{display:block;font:600 19px Oswald;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.fact span{color:var(--mut);font-size:15px}
+section{padding:70px 0}
+/* возможности */
+.feat{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:30px}
+.fc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.fc .ic{width:42px;height:42px;border-radius:11px;background:rgba(117,249,183,.1);border:1px solid rgba(117,249,183,.3);display:grid;place-items:center;font-size:21px;margin-bottom:12px}
+.fc h3{font-size:19px;margin-bottom:6px}
+.fc p{color:var(--mut);font-size:15px}
+.fc .t{display:inline-block;margin-top:10px;font-size:12px;letter-spacing:1px;text-transform:uppercase;border-radius:6px;padding:2px 8px;border:1px solid #c9a14a;color:var(--gold);background:#2c2510}
+.fc .t.all{border-color:#2b3858;color:#c9d2e6;background:#141d33}
+/* экраны эфира */
+.scr{background:linear-gradient(180deg,var(--bg) 0,#081225 100%)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:26px 0 16px}
+.tabs button{background:var(--bg2);border:1px solid var(--line);color:#b8c2d8;border-radius:999px;padding:9px 16px;font:500 15px 'Roboto Condensed';cursor:pointer}
+.tabs button.act{background:var(--mint);border-color:var(--mint);color:var(--navy);font-weight:700}
+.view{border-radius:16px;overflow:hidden;border:1px solid #26314f;box-shadow:0 30px 70px rgba(0,0,0,.5);aspect-ratio:16/9;background:#0b1222}
+.view img{width:100%;height:100%;object-fit:cover}
+.cap{color:var(--mut);margin-top:12px;font-size:15px;min-height:24px}
+/* пульт */
+.panel .w{display:grid;grid-template-columns:1fr 360px;gap:50px;align-items:center}
+.panel .phone{border-radius:34px;overflow:hidden;border:8px solid #111827;box-shadow:0 30px 70px rgba(0,0,0,.6);max-width:300px;margin:0 auto}
+.list{list-style:none;margin-top:20px;display:grid;gap:12px}
+.list li{display:flex;gap:12px;align-items:flex-start}
+.list li:before{content:'';flex:none;width:22px;height:22px;margin-top:2px;border-radius:50%;background:rgba(117,249,183,.15) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' stroke='%2375F9B7' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/15px no-repeat}
+.list b{color:#fff}
+/* тарифы */
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:30px;align-items:stretch}
+.pl{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px 22px;display:flex;flex-direction:column}
+.pl.hot{border:2px solid var(--mint);background:linear-gradient(180deg,rgba(117,249,183,.07),var(--card) 40%)}
+.pl .badge{position:absolute;top:-13px;left:22px;background:var(--mint);color:var(--navy);font:600 13px Oswald;letter-spacing:1px;text-transform:uppercase;border-radius:999px;padding:3px 12px}
+.pl h3{font-size:26px;letter-spacing:1.5px}
+.pl .for{color:var(--mut);font-size:15px;margin:2px 0 16px;min-height:46px}
+.pl .pr{font:600 40px Oswald;line-height:1}.pl .pr small{font:400 15px 'Roboto Condensed';color:var(--mut);margin-left:6px}
+.pl ul{list-style:none;margin:20px 0 24px;display:grid;gap:9px;font-size:15px}
+.pl li{display:flex;gap:10px}.pl li:before{content:'✓';color:var(--mint);font-weight:700}
+.pl li.no{color:#5d6782}.pl li.no:before{content:'—';color:#5d6782}
+.pl .btn{margin-top:auto}
+.pnote{color:var(--mut);font-size:15px;margin-top:16px}
+.cmp{margin-top:34px;overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+.cmp table{width:100%;border-collapse:collapse;min-width:620px;font-size:15px}
+.cmp th,.cmp td{padding:11px 14px;border-bottom:1px solid #161f36;text-align:center}
+.cmp th{font:600 15px Oswald;letter-spacing:1px;text-transform:uppercase;background:var(--bg2)}
+.cmp td:first-child,.cmp th:first-child{text-align:left}
+.cmp tr:last-child td{border:0}
+.cmp .y{color:var(--mint);font-weight:700}.cmp .n{color:#4b5672}
+.cmp details{margin:0}.cmp summary{cursor:pointer;padding:14px;color:#b8c2d8;list-style:none;text-align:center;background:var(--bg2)}.cmp summary::-webkit-details-marker{display:none}
+/* шаги */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:30px;counter-reset:s}
+.st{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;counter-increment:s}
+.st:before{content:counter(s);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--mint);color:var(--navy);font:600 19px Oswald;margin-bottom:12px}
+.st h3{font-size:18px;margin-bottom:6px}.st p{color:var(--mut);font-size:15px}
+/* вопросы */
+.faq{max-width:860px;margin-top:26px}
+.faq details{border-bottom:1px solid var(--line);padding:16px 0}
+.faq summary{cursor:pointer;font-size:19px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:14px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:'+';color:var(--mint);font:400 26px/1 Oswald;transition:transform .2s}
+.faq details[open] summary:after{transform:rotate(45deg)}
+.faq p{color:var(--mut);margin-top:10px}
+/* финал */
+.final{text-align:center;padding:80px 0}
+.final .box{background:radial-gradient(ellipse at 50% 0,rgba(117,249,183,.16),transparent 60%),var(--card);border:1px solid #26314f;border-radius:24px;padding:50px 24px}
+.final .lead{margin:0 auto 26px}
+footer.legal{border-top:1px solid var(--line)}
+[hidden]{display:none!important}
+@media(max-width:980px){
+  .hero .w,.panel .w{grid-template-columns:1fr}
+  .shot{margin-bottom:40px}
+  .facts .w,.steps{grid-template-columns:1fr 1fr}
+  .feat,.plans{grid-template-columns:1fr 1fr}
+  .top nav{display:none}.top .act{margin-left:auto}
+}
+@media(max-width:640px){
+  .hero{padding-top:40px}
+  .facts .w,.steps,.feat,.plans{grid-template-columns:1fr}
+  .top .lg img{height:30px}.top .act .s{display:none}
+  .shot .ph{right:-6px;bottom:-26px}
+  section{padding:54px 0}
+  .pl .for{min-height:0}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="w">
+  <a class="lg" href="/about" aria-label="Billiard Base"><img src="/brand/bb-logo.svg" alt="Billiard Base"></a>
+  <nav><a href="#features">Возможности</a><a href="#screens">Эфир</a><a href="#plans">Тарифы</a><a href="#start">Как начать</a><a href="#faq">Вопросы</a></nav>
+  <span class="act"><a class="btn s" id="hdrLogin" href="/login">Войти</a><a class="btn p" id="hdrCta" href="/register">Попробовать</a></span>
+</div></header>
+
+<section class="hero"><div class="w">
+  <div>
+    <span class="kick">Для бильярдных клубов и турниров</span>
+    <h1>Табло и статистика <em>для трансляций</em> бильярда</h1>
+    <p class="lead">Счёт, статистика ударов, турнирная сетка и красивая графика — прямо в эфире. Работает в браузере, подключается к OBS за 5 минут, матч ведётся с телефона.</p>
+    <div class="cta"><a class="btn p" href="/register">Зарегистрировать клуб</a><a class="btn s" href="#plans">Тарифы</a></div>
+    <div class="trial" id="trial"></div>
+  </div>
+  <div class="shot">
+    <div class="mon"><img src="/land/bug.webp" alt="Табло счёта поверх трансляции" width="1600" height="900"></div>
+    <div class="lbl"><i></i>Эфир</div>
+    <div class="ph"><img src="/land/phone.webp" alt="Пульт на телефоне" width="540" height="1169"></div>
+  </div>
+</div></section>
+
+<div class="facts"><div class="w">
+  <div class="fact"><b>Ничего не ставить</b><span>Всё работает в браузере — на компьютере, планшете и телефоне</span></div>
+  <div class="fact"><b>OBS за 5 минут</b><span>Одна ссылка — источник «Браузер» в OBS, Streamlabs или vMix</span></div>
+  <div class="fact"><b>Пульт с телефона</b><span>Крупные кнопки: удар — одно касание, ошибка — «Отменить»</span></div>
+  <div class="fact"><b>Русский бильярд</b><span>Пирамида по партиям и длинная свободная, парная игра 2×2</span></div>
+</div></div>
+
+<section id="features"><div class="w">
+  <span class="kick">Возможности</span>
+  <h2>Всё, что нужно для трансляции матча</h2>
+  <p class="lead">Оператор отмечает удары — табло, статистика и графика обновляются в эфире сами.</p>
+  <div class="feat">
+    <div class="fc"><div class="ic">🎯</div><h3>Табло счёта</h3><p>Партии и шары, чей удар, серия, флаги игроков, название турнира и стадия.</p><span class="t all">Все тарифы</span></div>
+    <div class="fc"><div class="ic">📊</div><h3>Статистика ударов</h3><p>Атаки, забитые чужие и свои, серии, ошибки, отыгрыши, штрафы — по партии и по всей встрече.</p><span class="t all">Все тарифы</span></div>
+    <div class="fc"><div class="ic">☕</div><h3>Перерыв и вставки</h3><p>Заставка перерыва и свои картинки в эфир одной кнопкой.</p><span class="t all">Все тарифы</span></div>
+    <div class="fc"><div class="ic">🧑</div><h3>Игроки с фото</h3><p>База игроков клуба: фото, фото в полный рост, анкета. На пульте — выбор из списка.</p><span class="t">PRO</span></div>
+    <div class="fc"><div class="ic">⏱</div><h3>Таймер удара и матч на время</h3><p>Таймер на удар с продлениями, обратный отсчёт матча, буллиты, звуковые сигналы на колонку.</p><span class="t">PRO</span></div>
+    <div class="fc"><div class="ic">🏆</div><h3>Турнирная сетка</h3><p>Загрузка из Excel, результаты матчей попадают в сетку сами, победитель проходит дальше.</p><span class="t">PRO</span></div>
+    <div class="fc"><div class="ic">📈</div><h3>VS, победитель, график</h3><p>Экраны представления игроков, победителя и график забитых шаров по ходу матча.</p><span class="t">PRO</span></div>
+    <div class="fc"><div class="ic">🎙</div><h3>Экран комментатора</h3><p>Вся статистика матча на ноутбуке или планшете комментатора — не в эфире.</p><span class="t">PRO</span></div>
+    <div class="fc"><div class="ic">💼</div><h3>Спонсоры и история</h3><p>Логотипы партнёров в эфире, опрос зрителей «Кто победит?», история всех матчей.</p><span class="t">PRO</span></div>
+  </div>
+</div></section>
+
+<section class="scr" id="screens"><div class="w">
+  <span class="kick">Экраны эфира</span>
+  <h2>Так это выглядит в трансляции</h2>
+  <p class="lead">Фон табло прозрачный — графика ложится поверх вашей камеры. Экраны переключаются с пульта.</p>
+  <div class="tabs" id="scrTabs">
+    <button class="act" data-i="0">Счёт</button><button data-i="1">Статистика партии</button><button data-i="2">Статистика встречи</button><button data-i="3">График</button><button data-i="4">VS</button>
+  </div>
+  <div class="view"><img id="scrImg" src="/land/bug.webp" alt="Экран эфира" width="1600" height="900"></div>
+  <div class="cap" id="scrCap"></div>
+</div></section>
+
+<section class="panel"><div class="w">
+  <div>
+    <span class="kick">Пульт</span>
+    <h2>Матч ведётся с телефона</h2>
+    <p class="lead">Оператору не нужен компьютер у стола — хватит телефона.</p>
+    <ul class="list">
+      <li><span><b>Одно касание на удар:</b> чужой, свой, случайный, промах, отыгрыш, штраф — счёт и статистика считаются сами.</span></li>
+      <li><span><b>Ошиблись — «Отменить».</b> Любое действие можно вернуть.</span></li>
+      <li><span><b>Несколько пультов на один стол</b> — изменения видны на всех сразу.</span></li>
+      <li><span><b>Обучение внутри:</b> при первом входе пульт сам покажет, что где.</span></li>
+    </ul>
+  </div>
+  <div class="phone"><img src="/land/phone.webp" alt="Компактный пульт на телефоне" width="540" height="1169" loading="lazy"></div>
+</div></section>
+
+<section id="plans"><div class="w">
+  <span class="kick">Тарифы</span>
+  <h2>Платите только за игровые дни</h2>
+  <p class="lead">Цена — за один стол на один игровой день (с 6:00 до 6:00). Без абонентской платы: оплатили дни турнира — работаете.</p>
+  <div class="plans">
+    <div class="pl">
+      <h3>Basic</h3><div class="for">Чтобы показать счёт и статистику в эфире</div>
+      <div class="pr" data-price="basic">2 500 ₽<small>стол / день</small></div>
+      <ul><li>Табло счёта</li><li>Статистика партии и встречи</li><li>Перерыв и вставки</li><li>Пульт с телефона</li><li class="no">Фото игроков, VS, победитель</li><li class="no">Таймер удара, матч на время</li><li class="no">Сетка, история, комментатор</li><li class="no">Логотип Billiard Base в эфире</li></ul>
+      <a class="btn s" href="/register">Начать</a>
+    </div>
+    <div class="pl hot"><span class="badge">Популярный</span>
+      <h3>Pro</h3><div class="for">Полная графика турнира без нашего логотипа</div>
+      <div class="pr" data-price="pro">5 000 ₽<small>стол / день</small></div>
+      <ul><li>Всё из BASIC</li><li>Без логотипа Billiard Base</li><li>Фото игроков, VS, победитель, график</li><li>Таймер удара, матч на время, буллиты</li><li>Турнирная сетка и история матчей</li><li>Экран комментатора, опрос зрителей</li><li>Спонсоры в эфире, звук на колонку</li></ul>
+      <a class="btn p" href="/register">Выбрать PRO</a>
+    </div>
+    <div class="pl">
+      <h3>Ultra</h3><div class="for">Для крупных турниров на нескольких столах</div>
+      <div class="pr" data-price="ultra">20 000 ₽<small>стол / день</small></div>
+      <ul><li>Все возможности PRO</li><li>2 стола в день — скидка 10%</li><li>3 стола — 15%, 4 и больше — 20%</li><li>Заказ на 2+ дня — ещё −5%</li></ul>
+      <a class="btn s" href="/register">Начать</a>
+    </div>
+  </div>
+  <p class="pnote">Оплата — из кабинета клуба: выбираете столы и дни, оформляете заявку, отправляете её нам в мессенджер. Как только оплата пришла — дни включаются сами.</p>
+  <div class="cmp"><details><summary>Сравнить тарифы подробно ▾</summary><table>
+    <tr><th>Возможность</th><th>Basic</th><th>Pro</th><th>Ultra</th></tr>
+    <tr><td>Табло счёта, партии и шары</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Статистика партии и встречи</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Перерыв, вставки</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Пульт с телефона, несколько пультов</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>База игроков</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Без логотипа Billiard Base в эфире</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Фото игроков и в полный рост</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Экраны VS, победитель, график, мини-счёт</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Таймер удара, секундомер матча</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Матч на время и буллиты</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Турнирная сетка из Excel</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>История матчей</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Экран комментатора</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Опрос зрителей «Кто победит?»</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Логотипы спонсоров в эфире и статистике</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Звук на колонку</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Пакетная скидка за столы и дни</td><td class="n">—</td><td class="n">—</td><td class="y">до 25%</td></tr>
+  </table></details></div>
+</div></section>
+
+<section id="start" style="background:linear-gradient(180deg,var(--bg),#081225)"><div class="w">
+  <span class="kick">Как начать</span>
+  <h2>Четыре шага до эфира</h2>
+  <div class="steps">
+    <div class="st"><h3>Регистрация</h3><p>Название клуба, число столов, телефон — минута.</p></div>
+    <div class="st"><h3>Оплата дней</h3><p>Выберите тариф, столы и дни турнира в кабинете.</p></div>
+    <div class="st"><h3>Ссылка в OBS</h3><p>Скопируйте ссылку стола и добавьте источник «Браузер».</p></div>
+    <div class="st"><h3>Ведите матч</h3><p>Откройте пульт на телефоне — счёт сразу в эфире.</p></div>
+  </div>
+</div></section>
+
+<section id="faq"><div class="w">
+  <span class="kick">Вопросы</span>
+  <h2>Частые вопросы</h2>
+  <div class="faq">
+    <details><summary>Что нужно для трансляции?</summary><p>Камера над столом и программа для трансляции: OBS, Streamlabs или vMix. Табло добавляется в неё как источник «Браузер» по ссылке — фон прозрачный, графика ложится поверх видео. Пульт открывается в браузере на телефоне, планшете или компьютере.</p></details>
+    <details><summary>Какие виды бильярда поддерживаются?</summary><p>Русский бильярд: пирамида по партиям (до N побед) и длинная свободная пирамида на очки. Есть парная игра 2 на 2 и режим «Только счёт», если статистика ударов не нужна.</p></details>
+    <details><summary>Что такое игровой день?</summary><p>Сутки с 6:00 до 6:00 по времени вашего клуба — ночной турнир не «перескочит» на следующий день. Оплачиваются только те дни, когда стол нужен в эфире.</p></details>
+    <details><summary>Как оплатить?</summary><p>В кабинете клуба, вкладка «Оплата»: выберите тариф, столы и дни, нажмите «Оформить заявку» и отправьте её нам в мессенджер. Мы пришлём реквизиты, после оплаты дни включатся автоматически.</p></details>
+    <details><summary>Можно на одних столах PRO, на других BASIC?</summary><p>Да. Тариф выбирается для каждого стола на каждый день отдельно — например, финальный стол в PRO, остальные в BASIC.</p></details>
+    <details><summary>Сколько столов можно подключить?</summary><p>При регистрации — до 10, дальше добавим по запросу. У каждого стола своя ссылка для OBS и свой пульт.</p></details>
+    <details><summary>Что будет, если интернет пропадёт?</summary><p>Табло в эфире продолжает показывать последний счёт. Пульт показывает статус связи и переподключается сам; после восстановления связи сделайте следующее действие — счёт обновится в эфире.</p></details>
+  </div>
+</div></section>
+
+<section class="final"><div class="w"><div class="box">
+  <h2>Покажите свой турнир красиво</h2>
+  <p class="lead">Зарегистрируйте клуб — табло, пульт и обучение будут готовы сразу.</p>
+  <a class="btn p" href="/register">Зарегистрировать клуб</a>
+</div></div></section>
+
+<footer class="legal"></footer>
+<script src="/js/legal.js?v=1"></script>
+<script>
+const $=id=>document.getElementById(id);
+const SCR=[['/land/bug.webp','Плашка счёта: партии и шары, чей удар, таймер удара и время матча.'],['/land/frame.webp','Статистика текущей партии — показывается между партиями или по кнопке.'],['/land/match.webp','Итоговая статистика встречи по всем партиям.'],['/land/chart.webp','График забитых шаров по ходу матча — видно, кто и когда перехватил игру.'],['/land/vs.webp','Представление игроков перед матчем.']];
+SCR.slice(1).forEach(([u])=>{ const i=new Image(); i.src=u; });
+function scr(i){ $('scrImg').src=SCR[i][0]; $('scrCap').textContent=SCR[i][1]; document.querySelectorAll('#scrTabs button').forEach(b=>b.classList.toggle('act',+b.dataset.i===i)); }
+$('scrTabs').onclick=e=>{ const b=e.target.closest('button'); if(b) scr(+b.dataset.i); }; scr(0);
+const rub=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
+const TN={basic:'BASIC',pro:'PRO',ultra:'ULTRA'};
+const days=n=>n+' '+(n%10===1&&n%100!==11?'день':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'дня':'дней');
+fetch('/api/register').then(r=>r.json()).then(j=>{
+  if(j.price) document.querySelectorAll('[data-price]').forEach(e=>{ const v=j.price[e.dataset.price]; if(v) e.firstChild.textContent=rub(v); });
+  if(j.open&&j.trialDays) $('trial').innerHTML=`🎁 После регистрации — <b>${days(j.trialDays)} ${TN[j.trialTier]||''} бесплатно</b>`;
+  if(!j.open) document.querySelectorAll('a[href="/register"]').forEach(a=>{ a.href='#faq'; });
+}).catch(()=>{});
+fetch('/api/me').then(r=>r.json()).then(m=>{ if(m.auth){ $('hdrLogin').hidden=true; $('hdrCta').textContent='Кабинет'; $('hdrCta').href='/'; } }).catch(()=>{});
+</script>
+</body>
+</html>
