@@ -250,6 +250,11 @@ button{font:inherit;cursor:pointer}
 .brk-sp{position:absolute;left:0;right:0;bottom:70px;display:flex;justify-content:center;gap:26px}
 .stage.tk .brk-sp{bottom:96px}
 .brk-sp .sptile{width:260px;height:130px;padding:16px}
+/* подпись «Графика — Billiard Base»: в перерыве раз в минуту на 5 секунд */
+.brk-cr{position:absolute;top:34px;left:40px;display:flex;align-items:center;gap:16px;padding:12px 22px;background:rgba(0,23,136,.94);border-left:4px solid #75F9B7;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);
+  font:500 26px Oswald;letter-spacing:1px;color:#e8ecff;opacity:0;transform:translateX(-40px);transition:opacity .6s ease,transform .7s cubic-bezier(.16,1,.3,1);pointer-events:none}
+.brk-cr.on{opacity:1;transform:none}
+.brk-cr img{height:50px;width:auto;display:block}
 
 /* ---------- победитель ---------- */
 .win{position:absolute;inset:0;background:radial-gradient(ellipse at 28% 55%,rgba(201,161,74,.38),rgba(20,18,12,.94) 55%,rgba(8,8,6,.98));opacity:0;transition:opacity .9s ease}
@@ -1318,7 +1323,7 @@ function skeleton(){
      <div class="sd-f"><span data-k="sdI"></span><div class="sd-sh" data-shotm><i></i><b></b></div></div>
    </div></div>
    <div class="scr" data-s="bracket"><div class="brc"><div data-k="brHd"></div><div class="brw" data-k="brW"></div></div></div>
-   <div class="scr" data-s="break"><div class="brk"><div class="brk-bg" data-k="pBg"></div><div class="brk-sh"></div><div class="brk-c" data-k="pC"></div><div class="brk-sp" data-k="pSp"></div></div></div>
+   <div class="scr" data-s="break"><div class="brk"><div class="brk-bg" data-k="pBg"></div><div class="brk-sh"></div><div class="brk-c" data-k="pC"></div><div class="brk-sp" data-k="pSp"></div><div class="brk-cr"><span>Графика трансляции сделана с помощью</span><img src="/brand/bb-logo.svg" alt="Billiard Base"></div></div></div>
    <div class="scr" data-s="slides"><div class="sld" data-k="slC"></div></div>
    <div class="scr" data-s="poll"><div class="pollc" data-k="pollC"></div></div>
    <div class="scr" data-s="chart"><div class="chc" data-k="chC"></div></div>
@@ -1704,6 +1709,15 @@ function applyTpl(id,table){ fetch('/api/templates/'+id+'/apply',{method:'POST',
 let bbN=0;
 function bbPlay(c){ bbN++; (c||document).querySelectorAll('img[data-bb]').forEach(i=>i.src='/brand/bb-logo-anim.svg?r='+bbN); } // заново проиграть анимацию логотипа
 setInterval(()=>{ document.querySelectorAll('.stage.bb').forEach(st=>bbPlay(st)); },60000);
+/* перерыв: подпись Billiard Base через 10 с после начала, дальше каждые 60 с, держится 5 с */
+const CR_FIRST=10000, CR_EVERY=60000, CR_SHOW=5000;
+setInterval(()=>{ document.querySelectorAll('.stage').forEach(st=>{
+  const cr=st.querySelector('.brk-cr'); if(!cr) return;
+  if(st.dataset.scr!=='break'){ st._brkAt=0; cr.classList.remove('on'); return; }
+  if(!st._brkAt) st._brkAt=Date.now();
+  const e=Date.now()-st._brkAt-CR_FIRST;
+  cr.classList.toggle('on',e>=0&&e%CR_EVERY<CR_SHOW);
+}); },250);
 function updateStage(c,first){
   if(!c.querySelector('.stage')){ c.innerHTML=skeleton(); c._prev={}; first=true; }
   const st=c.querySelector('.stage'); fit(c);
