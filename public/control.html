@@ -634,7 +634,7 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
   <div class="sp-h">Откройте эту страницу на телефоне или ноутбуке, подключённом к колонке, и нажмите «Включить звук». Держите страницу открытой — экран не будет гаснуть. Что звучит, выбирается в пульте: «Звук на колонку».</div>
 </div></div>
 <div id="comm"></div>
-<div id="lockDlg" class="c-dlg"><div><b>Подписка закончилась</b><span id="lockTxt" style="text-align:center;color:#aab4cb;line-height:1.45"></span><div id="lockBtns" style="display:grid;gap:8px"></div><a href="/" class="ab miss" style="min-height:50px;display:grid;place-items:center;text-decoration:none;font-size:16px">← Все столы</a></div></div>
+<div id="lockDlg" class="c-dlg"><div><b>Стол не оплачен</b><span id="lockTxt" style="text-align:center;color:#aab4cb;line-height:1.45"></span><div id="lockBtns" style="display:grid;gap:8px"></div><a href="/" class="ab miss" style="min-height:50px;display:grid;place-items:center;text-decoration:none;font-size:16px">← Все столы</a></div></div>
 <div id="tmDlg" class="c-dlg"><div id="tmDlgIn"></div></div>
 <div id="cRackDlg" class="c-dlg"><div><b id="rkTitle">Какую пирамиду ставим?</b><span id="rkSub" style="text-align:center;color:#aab4cb"></span><button class="ab frame" data-crk="cut">Неполная (14 шаров + 2 на столе)<small>без разбоя — серия продолжается</small></button><button class="ab frame" data-crk="full">Полная (15 шаров + биток)<small>разбой, биток с руки из «дома»</small></button><button class="ab miss" data-crk="x">Позже</button></div></div>
 <div id="cmp">
@@ -1926,8 +1926,12 @@ function renderPlan(){
   if(L){ const c=PLAN.contacts||{}, btns=[];
     if(c.tg){ const u=/^https?:/.test(c.tg)?c.tg:'https://t.me/'+c.tg.replace(/^@/,''); btns.push(`<a href="${esc(u)}" target="_blank" rel="noopener" style="background:#229ED9">Telegram</a>`); }
     if(c.wa){ btns.push(`<a href="https://wa.me/${esc(c.wa.replace(/\D/g,''))}" target="_blank" rel="noopener" style="background:#1DA851">WhatsApp</a>`); }
+    if(c.max){ btns.push(`<a href="${esc(/^https?:/.test(c.max)?c.max:'https://max.ru/'+c.max.replace(/^@/,''))}" target="_blank" rel="noopener" style="background:#6B3FF2">MAX</a>`); }
+    if(c.vk){ btns.push(`<a href="${esc(/^https?:/.test(c.vk)?c.vk:'https://vk.me/'+c.vk.replace(/^@/,''))}" target="_blank" rel="noopener" style="background:#0077FF">VK</a>`); }
     if(c.phone){ btns.push(`<a href="tel:${esc(c.phone.replace(/[^\d+]/g,''))}" style="background:#141d33;border:1px solid #26314f">📞 ${esc(c.phone)}</a>`); }
-    $('lockTxt').textContent=`Этот стол не оплачен на сегодняшний игровой день. Чтобы продолжить трансляцию, напишите нам — продлим подписку.`;
+    if(c.email){ btns.push(`<a href="mailto:${esc(c.email)}" style="background:#141d33;border:1px solid #26314f">✉ ${esc(c.email)}</a>`); }
+    btns.unshift(`<a href="/#pay" style="background:#75F9B7;color:#001788">💳 Оформить оплату</a>`);
+    $('lockTxt').textContent=`Этот стол не оплачен на сегодняшний игровой день. Чтобы продолжить трансляцию, оформите заявку на оплату или напишите нам.`;
     $('lockBtns').innerHTML=btns.join('')||'<span style="text-align:center;color:#8590aa">Свяжитесь с администратором табло.</span>'; }
 }
 function renderAll(external){ return withPlan(()=>renderAll0(external)); }

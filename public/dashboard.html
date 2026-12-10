@@ -84,6 +84,33 @@ input[type=file].in{padding:8px;font-size:14px}
 .pb.basic{border-color:#4b5672;color:#cfd6e6;background:#141d33}.pb.none{border-color:#8a1426;color:#ffb3bd;background:#3a0b16}
 body.club #addTable,body.club [data-tab=settings]{display:none!important} /* клуб: столы и резервные копии ведёт администратор */
 [hidden]{display:none!important}
+.ph{font:600 18px Oswald;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px}
+.ptiers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pt{background:#070b16;border:2px solid #1d2742;border-radius:12px;padding:14px;text-align:left;color:#e9edf5;display:flex;flex-direction:column;gap:6px}
+.pt.act{border-color:#75F9B7;background:rgba(117,249,183,.07)}
+.pt b{font:600 20px Oswald;letter-spacing:1px}.pt .pr{font:600 18px Oswald;color:#75F9B7}.pt .pr small{font:400 13px 'Roboto Condensed';color:#8590aa}
+.pt ul{margin:2px 0 0 16px;color:#aab4cb;font-size:13px;line-height:1.45}
+.pcal{overflow-x:auto;border:1px solid #1d2742;border-radius:10px}
+.pcal table{border-collapse:collapse;font-size:13px;min-width:100%}
+.pcal th,.pcal td{border-right:1px solid #1a2238;border-bottom:1px solid #1a2238;text-align:center;padding:0}
+.pcal th{background:#0b1222;color:#aab4cb;font-weight:500;padding:6px 4px;cursor:pointer;white-space:nowrap;min-width:46px;line-height:1.2}
+.pcal th.we{color:#f1d58a}.pcal th.td{color:#75F9B7}
+.pcal th.tn{text-align:left;padding:6px 10px;cursor:default;position:sticky;left:0;z-index:1;min-width:90px}
+.pcal td.tn{background:#0b1222;text-align:left;padding:8px 10px;white-space:nowrap;position:sticky;left:0;font-weight:600}
+.pcal td.c{height:40px;cursor:pointer;color:#cfd6e6;font-size:11px;letter-spacing:.5px}
+.pcal td.c:hover{background:#141d33}
+.pcal td.c.sel{background:#75F9B7;color:#001788;font-weight:700}
+.pcal td.c.paid{cursor:default;background:#122019;color:#75F9B7}.pcal td.c.paid.pro,.pcal td.c.paid.ultra{background:#2c2510;color:#f1d58a}
+.pcal td.c.wait{background:repeating-linear-gradient(45deg,#141d33,#141d33 6px,#1b2540 6px,#1b2540 12px);color:#8590aa}
+.psum{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px}
+.psum .t{font-size:15px;color:#aab4cb}.psum .t b{font:600 26px Oswald;color:#fff;margin-right:6px}.psum .t s{color:#6c7792;margin-right:6px}
+.pdone{border-color:#75F9B7}
+.pdone pre{white-space:pre-wrap;background:#070b16;border:1px solid #26314f;border-radius:10px;padding:12px;font:15px/1.45 'Roboto Condensed';margin:10px 0}
+.msg{display:flex;flex-wrap:wrap;gap:8px}.msg a,.msg button{border:0;border-radius:10px;padding:11px 16px;font-weight:600;font-size:15px;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.po{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #1a2238}.po:last-child{border:0}
+.po .st{font-size:12px;letter-spacing:1px;text-transform:uppercase;border-radius:6px;padding:2px 8px;margin-left:6px}.po .st.wait{background:#2c2510;color:#f1d58a}.po .st.paid{background:#122019;color:#75F9B7}
+a.payl{color:#75F9B7;font-size:13px;margin-left:4px}
+@media(max-width:700px){.ptiers{grid-template-columns:1fr}}
 </style>
 <script src="/js/tour.js?v=1" defer></script>
 </head>
@@ -99,6 +126,7 @@ body.club #addTable,body.club [data-tab=settings]{display:none!important} /* к�
     <button data-tab="players">Игроки</button>
     <button data-tab="bracket">Сетка</button>
     <button data-tab="history">История</button>
+    <button data-tab="pay" id="payTab" hidden>💳 Оплата</button>
     <button data-tab="settings">Настройки</button>
   </nav>
 
@@ -144,6 +172,24 @@ body.club #addTable,body.club [data-tab=settings]{display:none!important} /* к�
       </div>
     </div>
     <div class="card" id="history"></div>
+  </section>
+
+  <section class="view" id="v-pay">
+    <div class="card">
+      <h3 class="ph">1. Тариф</h3>
+      <div class="ptiers" id="pTiers"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3 class="ph">2. Столы и дни</h3>
+      <p class="muted" style="margin-bottom:10px">Нажмите на клетки нужных дней. Нажатие на дату выбирает все столы на этот день. Игровой день — с 6:00 до 6:00.</p>
+      <div class="pcal" id="pCal"></div>
+      <div class="psum" id="pSum"></div>
+    </div>
+    <div class="card pdone" id="pDone" hidden style="margin-top:12px"></div>
+    <div class="card" style="margin-top:12px">
+      <h3 class="ph">Мои заявки</h3>
+      <div id="pOrders"></div>
+    </div>
   </section>
 
   <section class="view" id="v-settings">
@@ -213,11 +259,83 @@ async function formData(root){
 }
 const initials=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
 
+/* ---------- оплата: заявка и отправка в мессенджер ---------- */
+const PRICE_DEF={basic:2500,pro:5000,ultra:20000};
+const TIER_INFO={
+  basic:['Табло счёта для трансляции','Статистика партии','Перерыв и вставки','Логотип Billiard Base в эфире'],
+  pro:['Всё из BASIC, без нашего логотипа','Фото игроков, VS, экран победителя','Таймер удара, матч на время, буллиты','Сетка, история, комментатор, спонсоры, звук'],
+  ultra:['Все возможности PRO','Пакетная скидка: 2 стола −10%, 3 — −15%, 4+ — −20%','Заказ на 2+ дня — ещё −5%']};
+let PB=null, PT='pro', PSEL=new Set(), PLAST=null;
+const rub=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
+const WDN=['вс','пн','вт','ср','чт','пт','сб'];
+const addD=(d,k)=>new Date(Date.parse(d+'T12:00:00Z')+k*864e5).toISOString().slice(0,10);
+const wdOf=d=>new Date(d+'T12:00:00Z').getUTCDay();
+function pPrice(items){ // как на сервере: скидка ULTRA за число столов в день и +5 п.п. за 2+ дня
+  const P=(PB&&PB.price)||PRICE_DEF; let sum=0; const u=new Map();
+  for(const it of items){ if(it.tier==='ultra') u.set(it.date,(u.get(it.date)||0)+1); else sum+=P[it.tier]||0; }
+  const ex=u.size>=2?5:0; let full=sum, us=0;
+  for(const n of u.values()){ const f=n*P.ultra, d=n>=4?20:n===3?15:n===2?10:0; full+=f; us+=Math.round(f*(100-d-ex)/100); }
+  return {sum:sum+us,full};
+}
+async function loadPay(){
+  PB=await api('/api/billing'); renderPay();
+}
+function renderPay(){
+  if(!PB) return; const P=PB.price;
+  $('pTiers').innerHTML=['basic','pro','ultra'].map(t=>`<button class="pt ${t===PT?'act':''}" data-t="${t}"><b>${TN[t]}</b><span class="pr">${rub(P[t])} <small>стол / день</small></span><ul>${TIER_INFO[t].map(x=>`<li>${x}</li>`).join('')}</ul></button>`).join('');
+  const dates=Array.from({length:28},(_,k)=>addD(PB.today,k));
+  const wait=new Set(); PB.orders.filter(o=>o.status==='wait').forEach(o=>o.items.forEach(it=>wait.add(it.table+'|'+it.date)));
+  $('pCal').innerHTML=PB.tables.length?`<table><tr><th class="tn">Стол</th>${dates.map(d=>`<th data-col="${d}" class="${wdOf(d)%6===0?'we':''} ${d===PB.today?'td':''}">${d===PB.today?'сегодня':WDN[wdOf(d)]}<br>${dm(d)}</th>`).join('')}</tr>
+    ${PB.tables.map(t=>`<tr><td class="tn">${esc(t.name)}</td>${dates.map(d=>{ const k=t.id+'|'+d, pd=(PB.days[t.id]||{})[d];
+      return pd?`<td class="c paid ${pd}" title="Оплачено">${TN[pd]}</td>`:`<td class="c ${PSEL.has(k)?'sel':''} ${wait.has(k)?'wait':''}" data-k="${k}" title="${wait.has(k)?'Есть заявка, ждёт оплаты':''}">${PSEL.has(k)?TN[PT]:''}</td>`; }).join('')}</tr>`).join('')}</table>`
+    :'<div class="muted" style="padding:14px">Столов пока нет.</div>';
+  const items=pItems(), pr=pPrice(items), n=items.length;
+  $('pSum').innerHTML=`<div class="t">${n?`<b>${rub(pr.sum)}</b>${pr.full>pr.sum?`<s>${rub(pr.full)}</s>`:''} ${n} ${n%10===1&&n%100!==11?'стол-день':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'стол-дня':'стол-дней'} · ${TN[PT]}`:'Выберите дни в таблице'}</div>
+    <span class="row">${n?'<button class="btn s" id="pClr">Сбросить</button>':''}<button class="btn g" id="pGo" ${n?'':'disabled style="opacity:.5"'}>Оформить заявку</button></span>`;
+  $('pOrders').innerHTML=PB.orders.length?PB.orders.map(o=>`<div class="po"><div><b>${rub(o.sum)}</b><span class="st ${o.status}">${o.status==='paid'?'оплачено':'ждёт оплаты'}</span> <span class="muted">№${o.id.slice(0,6).toUpperCase()} · ${new Date(o.created).toLocaleDateString('ru-RU')}</span><br><span class="muted">${esc(oLines(o).join(' · '))}</span></div>
+    ${o.status==='wait'?`<span class="row"><button class="btn s sm" data-send="${o.id}">Отправить</button><button class="btn d sm" data-pcancel="${o.id}">Отменить</button></span>`:''}</div>`).join(''):'<div class="muted">Заявок пока нет.</div>';
+}
+function pItems(){ return [...PSEL].map(k=>{ const [table,date]=k.split('|'); return {table,date,tier:PT}; }); }
+function oLines(o){ const tn=id=>(PB.tables.find(t=>t.id===id)||{name:'стол'}).name, by={};
+  for(const it of o.items){ const k=it.tier+'|'+it.table; (by[k]=by[k]||[]).push(it.date); }
+  return Object.entries(by).map(([k,ds])=>{ const [t,tb]=k.split('|'); return `${tn(tb)} — ${TN[t]}: ${ds.sort().map(dm).join(', ')}`; }); }
+function oText(o){ return `Заявка на оплату №${o.id.slice(0,6).toUpperCase()}\nКлуб: ${PB.club.name}${PB.club.login?' (логин '+PB.club.login+')':''}\n${oLines(o).join('\n')}\nК оплате: ${rub(o.sum)}`; }
+function showSend(o){
+  const c=PB.contacts||{}, t=oText(o), enc=encodeURIComponent(t), b=[];
+  const link=(u,bg,label)=>`<a href="${esc(u)}" target="_blank" rel="noopener" data-cp style="background:${bg}">${label}</a>`;
+  if(c.tg) b.push(link(/^https?:/.test(c.tg)?c.tg:'https://t.me/'+c.tg.replace(/^@/,''),'#229ED9','Telegram'));
+  if(c.wa) b.push(link('https://wa.me/'+c.wa.replace(/\D/g,'')+'?text='+enc,'#1DA851','WhatsApp'));
+  if(c.max) b.push(link(/^https?:/.test(c.max)?c.max:'https://max.ru/'+c.max.replace(/^@/,''),'#6B3FF2','MAX'));
+  if(c.vk) b.push(link(/^https?:/.test(c.vk)?c.vk:'https://vk.me/'+c.vk.replace(/^@/,''),'#0077FF','VK'));
+  if(c.email) b.push(`<a href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Заявка на оплату №'+o.id.slice(0,6).toUpperCase())}&body=${enc}" style="background:#141d33;border:1px solid #26314f">✉ ${esc(c.email)}</a>`);
+  if(c.phone) b.push(`<a href="tel:${esc(c.phone.replace(/[^\d+]/g,''))}" style="background:#141d33;border:1px solid #26314f">📞 ${esc(c.phone)}</a>`);
+  const d=$('pDone'); d.hidden=false;
+  d.innerHTML=`<h3 class="ph">Заявка оформлена — отправьте её нам</h3><p class="muted">Нажмите на мессенджер: текст заявки скопируется, вставьте его в чат. Мы пришлём реквизиты для оплаты. Как только оплата придёт, дни включатся сами.</p>
+    <pre>${esc(t)}</pre><div class="msg">${b.join('')}<button style="background:#141d33;border:1px solid #26314f" data-copy-o>📋 Скопировать текст</button></div>`;
+  d._t=t; d.scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function copyTxt(t){ try{ await navigator.clipboard.writeText(t); toast('Текст заявки скопирован — вставьте в чат'); }catch(_){ prompt('Скопируйте текст заявки:',t); } }
+$('v-pay').addEventListener('click',async e=>{
+  const tb=e.target.closest('.pt'); if(tb){ PT=tb.dataset.t; renderPay(); return; }
+  const td=e.target.closest('td.c[data-k]'); if(td){ const k=td.dataset.k; PSEL.has(k)?PSEL.delete(k):PSEL.add(k); renderPay(); return; }
+  const th=e.target.closest('th[data-col]'); if(th){ const d=th.dataset.col, ks=PB.tables.filter(t=>!(PB.days[t.id]||{})[d]).map(t=>t.id+'|'+d), all=ks.every(k=>PSEL.has(k)); ks.forEach(k=>all?PSEL.delete(k):PSEL.add(k)); renderPay(); return; }
+  if(e.target.id==='pClr'){ PSEL.clear(); renderPay(); return; }
+  if(e.target.id==='pGo'){ const items=pItems(); if(!items.length) return; e.target.disabled=true;
+    try{ const o=await api('/api/orders',{method:'POST',body:{items}}); PSEL.clear(); await loadPay(); showSend(o); }catch(_){ e.target.disabled=false; } return; }
+  const a=e.target.closest('a[data-cp]'); if(a){ copyTxt($('pDone')._t); return; }
+  if(e.target.closest('[data-copy-o]')){ copyTxt($('pDone')._t); return; }
+  const sd=e.target.closest('[data-send]'); if(sd){ showSend(PB.orders.find(o=>o.id===sd.dataset.send)); return; }
+  const cc=e.target.closest('[data-pcancel]'); if(cc){ if(!cc._arm){ cc._arm=1; cc.textContent='Точно?'; setTimeout(()=>{cc._arm=0;cc.textContent='Отменить'},2500); return; }
+    await api('/api/orders/'+cc.dataset.pcancel,{method:'DELETE'}); $('pDone').hidden=true; toast('Заявка отменена'); loadPay(); }
+});
+document.addEventListener('click',e=>{ if(e.target.closest('[data-gopay]')){ e.preventDefault(); showTab('pay'); } });
+
 /* ---------- tabs ---------- */
 function showTab(t){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('act',b.dataset.tab===t));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('act',v.id==='v-'+t));
   if(location.hash!=='#'+t) history.replaceState(null,'','#'+t);
+  if(t==='pay') loadPay();
   if(t==='tables') loadTables(); if(t==='players') loadPlayers(); if(t==='history') loadHistory(); if(t==='bracket') loadBr();
 }
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button'); if(b) showTab(b.dataset.tab)};
@@ -229,7 +347,7 @@ const dm=d=>{ const [y,m,dd]=d.split('-'); return `${+dd}.${m}`; };
 function planHTML(t){ const p=t.plan||{};
   if(p.forever) return '<div class="plan"><span class="pb ultra">ULTRA · бессрочно</span></div>';
   const nx=(t.next||[]).filter(x=>x.date!==p.day);
-  return `<div class="plan"><span class="pb ${p.tier||'none'}">${p.tier?'Сегодня: '+TN[p.tier]:'Сегодня не оплачено'}</span>${nx.length?`<span class="muted">Дальше: ${nx.slice(0,6).map(x=>`${dm(x.date)} ${TN[x.tier]}`).join(' · ')}${nx.length>6?' …':''}</span>`:''}</div>`; }
+  return `<div class="plan"><span class="pb ${p.tier||'none'}">${p.tier?'Сегодня: '+TN[p.tier]:'Сегодня не оплачено'}</span>${!p.tier&&!$('payTab').hidden?'<a href="#pay" class="payl" data-gopay>Оплатить →</a>':''}${nx.length?`<span class="muted">Дальше: ${nx.slice(0,6).map(x=>`${dm(x.date)} ${TN[x.tier]}`).join(' · ')}${nx.length>6?' …':''}</span>`:''}</div>`; }
 async function loadTables(){
   TABLES=await api('/api/tables');
   $('tables').innerHTML=TABLES.length?TABLES.map(t=>{
@@ -350,7 +468,7 @@ $('history').onclick=async e=>{
 /* ---------- settings ---------- */
 async function loadMe(){
   const me=await api('/api/me'); let w=''; ME=me;
-  $('clubName').textContent=me.club?'· '+me.club.name:''; $('toAdmin').hidden=!me.admin;
+  $('clubName').textContent=me.club?'· '+me.club.name:''; $('toAdmin').hidden=!me.admin; $('payTab').hidden=!me.club||!!me.club.forever;
   document.body.classList.toggle('club',!me.admin);
   if(me.admin&&me.club&&me.club.id!=='main') w+=`<div class="warn">Вы в клубе <b>${esc(me.club.name)}</b> как администратор. <a href="#" id="backMain" style="color:#c9a14a">Вернуться в свой клуб</a></div>`;
   if(me.defaultPassword) w+='<div class="warn"><b>Пароль по умолчанию «admin».</b> Задайте свой пароль в переменной окружения ADMIN_PASSWORD в настройках приложения Timeweb.</div>';
@@ -522,7 +640,7 @@ $('logout').onclick=async()=>{ await fetch('/api/logout'); location.href='/login
 
 loadMe().then(autoTour);
 document.querySelector('#addPlayer [data-form]').innerHTML=formHTML();
-{const h=(location.hash||'').slice(1); showTab(['tables','players','bracket','history','settings'].includes(h)?h:'tables');}
+{const h=(location.hash||'').slice(1); showTab(['tables','players','bracket','history','settings','pay'].includes(h)?h:'tables');}
 setInterval(()=>{ if(!(window.Tour&&Tour.active())&&$('v-tables').classList.contains('act')&&!document.querySelector('#tables .editing')) loadTables().catch(()=>{}); },5000);
 </script>
 <footer class="legal"></footer>
