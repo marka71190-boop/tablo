@@ -250,6 +250,8 @@ button{font:inherit;cursor:pointer}
 .brk-sp{position:absolute;left:0;right:0;bottom:70px;display:flex;justify-content:center;gap:26px}
 .stage.tk .brk-sp{bottom:96px}
 .brk-sp .sptile{width:260px;height:130px;padding:16px}
+#pauseBtn.go,#cPause.go{background:#16a34a!important;color:#fff!important;border-color:#16a34a!important;animation:pulse 1.2s infinite}
+#cClock,#cClk{cursor:pointer}
 /* пульс игроков (Pulsoid, ULTRA): вкладки по бокам плашки счёта */
 .hrt{position:absolute;top:40px;height:62px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--panel);z-index:-1;
   transition:transform .6s cubic-bezier(.16,1,.3,1),opacity .4s;opacity:0;font:600 34px Oswald;color:#fff;font-variant-numeric:tabular-nums}
@@ -773,6 +775,10 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
         <label>Продление, сек<input id="fExt" type="number" min="0" max="600"></label>
         <label>Продлений на партию<input id="fExtN" type="number" min="0" max="10"></label>
       </div>
+      <div class="full2 f3">
+        <label>На удар после разбоя, сек<input id="fBrkLim" type="number" min="0" max="600" title="0 — как обычный удар"></label>
+        <label class="chk" style="grid-column:span 2;align-self:end"><input type="checkbox" id="fWait"> Отсчёт начинается после остановки шаров — оператор жмёт «▶ Шары встали», пробел или по таймеру</label>
+      </div>
       <label class="full2">Матч из турнирной сетки<select id="pickBr"><option value="">— сетка не загружена —</option></select></label>
       <label>Игрок 1<select id="pickA"></select><input id="fNameA" placeholder="или впишите имя"></label>
       <label class="pairf">Партнёр игрока 1<select id="pickA2"></select><input id="fNameA2" placeholder="или впишите имя"></label>
@@ -1087,7 +1093,7 @@ function apply(m,fromPoll){
   const now=Date.now(), el=+m.el||0, age=+m.age||0;
   const mc=m.state.mclock, pc=m.state.pclock, lt=m.state.lt, fp=m.state.fhPop;
   S=norm(m.state);
-  S.clock=S.clock.running?{running:true,start:now-el,acc:0}:{running:false,start:now,acc:el};
+  S.clock=S.clock.running?{running:true,start:now-el,acc:0}:{running:false,start:now,acc:el,wait:!!S.clock.wait};
   S.mclock=relClock(mc,age,now); S.pclock=relClock(pc,age,now);
   if(lt) S.lt=Object.assign({},lt,{shown:now-((+lt.el||0)+age)});
   if(fp) S.fhPop=Object.assign({},fp,{shown:now-((+fp.el||0)+age)});
@@ -1130,11 +1136,17 @@ const pel=()=>S.pclock.acc+(S.pclock.running?Date.now()-S.pclock.start:0);
 const pLeft=()=>Math.max(0,S.pdur-pel());
 const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const fmtH=ms=>{const s=Math.floor(Math.max(0,ms)/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:String(m).padStart(2,'0')+':'+x};
-function clockRestart(){S.clock={running:true,start:Date.now(),acc:0}; S.shotExt=0;}
+/* таймер удара: после удара встаёт на полное время и ждёт остановки шаров (оператор жмёт ▶ / пробел / по таймеру);
+   на удар после разбоя — отдельное время (по умолчанию 60 с) */
+const shotWait=()=>S.shot.wait!==false;
+const brkLim=()=>S.shot.brk==null?60:+S.shot.brk;
+const curLim=()=>S.shotLim||S.shot.limit;
+function clockRestart(wait,afterBreak){ S.shotLim=afterBreak&&brkLim()>0?brkLim():0; S.shotExt=0;
+  S.clock=wait&&shotWait()?{running:false,start:Date.now(),acc:0,wait:true}:{running:true,start:Date.now(),acc:0}; }
 function mStart(){ if(!S.mclock.running&&S.mclock.acc===0) S.mclock={running:true,start:Date.now(),acc:0}; }
 function shotInfo(){
-  const el=elapsed(), tot=(S.shot.limit+S.shotExt)*1000;
-  if(S.shot.mode==='up') return {up:true,txt:String(Math.floor(el/1000)),frac:Math.min(1,el/(S.shot.limit*1000||1)),secs:Math.floor(el/1000)};
+  const el=elapsed(), tot=(curLim()+S.shotExt)*1000;
+  if(S.shot.mode==='up') return {up:true,txt:String(Math.floor(el/1000)),frac:Math.min(1,el/(curLim()*1000||1)),secs:Math.floor(el/1000)};
   const left=tot-el, secs=Math.max(0,Math.ceil(left/1000));
   return {up:false,txt:String(secs),frac:Math.max(0,left/tot),secs,left};
 }
@@ -1209,15 +1221,17 @@ function ev(t,i,pre){
   const e={t,i,mt:mel()}; if(t==='rack') e.k=pre==='cut'?'cut':'full'; if(typeof pre!=='function') pre=null; if(pre) pre(); if(SHOTS.includes(t)){ e.pr=elapsed(); e.bt=S.ballsTo; if(S.foulMode==='self') e.fm=-1; else if(S.foulMode==='opp') e.fb=1; }
   if(S.game==='long') e.lg=1;
   if(S.cfg.simple&&(t==='ball+'||(t==='frame+'&&S.game==='long'))){ e.s=1; e.bt=S.ballsTo; }
-  const fl0=S.frameLog.length;
+  const fl0=S.frameLog.length, brk0=!!(S.fs&&S.fs.brk);
   S.log.push(e); applyEv(S,e);
+  const wasBreak=SHOTS.includes(t)&&!brk0&&!!(S.fs&&S.fs.brk)&&S.frameLog.length===fl0; // этим ударом разбили пирамиду
   if(isLong()&&t!=='rack'&&winner()<0&&(S.onT??16)<=2&&(SHOTS.includes(t))){ // 14-й шар забит: остались последний шар и биток
     if((S.onT??16)<=1){ /* вместе с 14-м упал и 15-й */ S.log.push({t:'rack',i:S.turn,mt:mel(),k:'full',lg:1}); applyEv(S,S.log[S.log.length-1]); S.fhPop={shown:Date.now(),dur:Math.max(2,S.cfg.fhDur||8)*1000}; toast('Забиты оба последних шара — ставится полная пирамида'); }
     else setTimeout(()=>openRackDlg(true),50);
   }
   if(S.frameLog.length>fl0&&tmUp()&&S.tm.fin&&winner()<0){ S.tm.fin=false; setTimeout(openTmDlg,60); }
   if(S.frameLog.length>fl0) S.fhPop={shown:Date.now(),dur:Math.max(2,S.cfg.fhDur||8)*1000}; // счёт стойки — ненадолго
-  if(SHOTS.includes(t)||t==='frame+'||t==='frame-'||t==='turn'||t==='rack'||e.s) clockRestart();
+  if(SHOTS.includes(t)||t==='frame+'||t==='rack'||e.s) clockRestart(true,wasBreak); // шары катятся / ставят пирамиду — ждём
+  else if(t==='frame-'||t==='turn') clockRestart(false);
   save();
 }
 const act=(i,t)=>ev(t,i);
@@ -1980,7 +1994,7 @@ function syncFields(force){
   { const fs=$('fFoul'); fs.querySelector('[value=none]').hidden=isLong(); if(document.activeElement!==fs) fs.value=isLong()&&S.foulMode==='none'?'opp':S.foulMode; } $('lRace').textContent=isLong()?'Играем до (очков)':'Матч до (побед в партиях)';
   $('wBallsTo').style.display=isLong()?'none':''; 
   document.querySelectorAll('#scrSeg [data-v=frame]').forEach(b=>b.textContent=isLong()?'Пирамида':'Партия');
-  set('fShotMode',S.shot.mode); set('fLimit',S.shot.limit); set('fExt',S.shot.ext); set('fExtN',S.shot.extN); set('fSpInt',S.cfg.spInt);
+  set('fShotMode',S.shot.mode); set('fLimit',S.shot.limit); set('fExt',S.shot.ext); set('fExtN',S.shot.extN); set('fBrkLim',brkLim()); $('fWait').checked=shotWait(); set('fSpInt',S.cfg.spInt);
   set('fNameA',S.players[0].name); set('fNameB',S.players[1].name);
   set('fFirstKind',S.firstKind||'full'); $('wFirstKind').style.display=isLong()?'':'none';
   set('fNameA2',S.players[0].name2); set('fNameB2',S.players[1].name2); $('fPairs').checked=isPair(); $('fPhotosQ').checked=!!(S.cfg.photos||S.cfg.bodies);
@@ -2053,9 +2067,10 @@ function renderAll0(external){
   $('turnA').classList.toggle('act',S.turn===0); $('turnB').classList.toggle('act',S.turn===1);
   document.querySelectorAll('#scrSeg button').forEach(b=>{ b.classList.toggle('act',b.dataset.v===S.screen); b.style.display=(S.cfg.simple&&['frame','match','chart'].includes(b.dataset.v))||(!isPro()&&PRO_SCR.includes(b.dataset.v))?'none':''; });
   document.querySelectorAll('#bgSeg button').forEach(b=>b.classList.toggle('act',b.dataset.v===S.bg));
-  $('pauseBtn').textContent=S.clock.running?'⏸':'▶';
+  const wt=!S.clock.running&&!!S.clock.wait; // ждём остановки шаров
+  $('pauseBtn').textContent=S.clock.running?'⏸':(wt?'▶ Шары встали':'▶'); $('pauseBtn').classList.toggle('go',wt);
   $('mPause').textContent=S.mclock.running?'⏸':'▶';
-  $('cLbl').textContent=S.shot.mode==='up'?'Подготовка, сек':'На удар, сек';
+  $('cLbl').textContent=wt?'Ждём остановки шаров':(S.shot.mode==='up'?'Подготовка, сек':'На удар, сек')+(S.shotLim?' · после разбоя':'');
   syncFields(external);
   renderCfg(external);
   renderPeople(external);
@@ -2221,11 +2236,12 @@ $('turnA').onclick=()=>setTurn(0);
 $('turnB').onclick=()=>setTurn(1);
 function togglePause(){
   if(S.clock.running){S.clock.acc=elapsed();S.clock.running=false}
-  else{S.clock.start=Date.now();S.clock.running=true}
+  else{S.clock.start=Date.now();S.clock.running=true;S.clock.wait=false}
   save();
 }
 $('pauseBtn').onclick=togglePause;
-$('resetClk').onclick=()=>{S.clock={running:S.clock.running,start:Date.now(),acc:0};S.shotExt=0;save()};
+$('resetClk').onclick=()=>{S.clock={running:S.clock.running,start:Date.now(),acc:0,wait:!S.clock.running&&shotWait()};S.shotExt=0;save()};
+$('cClock').onclick=()=>togglePause(); $('cClk').onclick=()=>togglePause(); // тап по таймеру — старт/пауза
 $('mPause').onclick=()=>{ if(S.mclock.running){S.mclock={running:false,start:Date.now(),acc:mel()}} else {S.mclock={running:true,start:Date.now()-S.mclock.acc,acc:0}} save(); };
 let mArm=false;
 $('mReset').onclick=e=>{ if(!mArm){mArm=true;e.target.textContent='?';setTimeout(()=>{mArm=false;e.target.textContent='↺'},2000);return} mArm=false;e.target.textContent='↺'; snap(); S.mclock={running:false,start:Date.now(),acc:0}; S.fs.at=0; save(); };
@@ -2247,6 +2263,8 @@ bind('fShotMode',v=>S.shot.mode=v,'change');
 bind('fLimit',v=>S.shot.limit=Math.max(5,parseInt(v)||45));
 bind('fExt',v=>S.shot.ext=Math.max(0,parseInt(v)||0));
 bind('fExtN',v=>S.shot.extN=Math.max(0,Math.min(10,parseInt(v)||0)));
+bind('fBrkLim',v=>S.shot.brk=Math.max(0,Math.min(600,parseInt(v)||0)));
+$('fWait').onchange=e=>{ S.shot.wait=e.target.checked; if(!S.shot.wait&&S.clock.wait){ S.clock={running:true,start:Date.now(),acc:0}; } save(); };
 bind('fSpInt',v=>S.cfg.spInt=Math.max(3,parseInt(v)||8));
 bind('fNameA',v=>{S.players[0].name=v;S.players[0].playerId=null}); bind('fNameB',v=>{S.players[1].name=v;S.players[1].playerId=null});
 bind('fNameA2',v=>{S.players[0].name2=v;S.players[0].playerId2=null}); bind('fNameB2',v=>{S.players[1].name2=v;S.players[1].playerId2=null});
@@ -2376,7 +2394,7 @@ function panelTour(){
     {el:'#gameBar',title:'Вид игры',text:'<p>Пирамида по партиям или длинная свободная пирамида, и до скольких побед или очков играете.</p>'},
     {el:'#pv',title:'Предпросмотр эфира',text:'<p>Так табло выглядит в эфире прямо сейчас.</p>'},
     {el:'#scrSeg',title:'Что показать в эфире',text:pro?'<p>Плашка счёта, статистика партии и матча, VS, победитель, перерыв, сетка и другие экраны. <b>«Скрыть»</b> убирает всё с экрана.</p>':'<p>Плашка счёта, статистика и перерыв. <b>«Скрыть»</b> убирает всё с экрана.</p><p class="mut">Экраны VS, победитель, сетка и мини-счёт — в тарифе PRO.</p>'},
-    {el:'.card2 .turn',when:()=>!simple,title:'Чей удар',text:pro?'<p>Подсвечен игрок, который бьёт — нажмите на имя, чтобы передать ход.</p><p>Таймер удара запускается заново после каждого удара. <b>Пробел</b> — пауза.</p>':'<p>Подсвечен игрок, который бьёт — нажмите на имя, чтобы передать ход.</p>'},
+    {el:'.card2 .turn',when:()=>!simple,title:'Чей удар',text:pro?'<p>Подсвечен игрок, который бьёт — нажмите на имя, чтобы передать ход.</p><p>После удара таймер встаёт на полное время и ждёт: когда шары остановились, нажмите <b>«▶ Шары встали»</b>, пробел или по самому таймеру. На удар после разбоя — 60 секунд. <b>Пробел</b> — пауза.</p>':'<p>Подсвечен игрок, который бьёт — нажмите на имя, чтобы передать ход.</p>'},
     {el:'#pcols',title:simple?'Счёт':'Отмечайте каждый удар',text:simple?'<p>Нажимайте <b>+1 / −1</b> у игрока — партия засчитается сама.</p>':'<p><b>Чужого, Своего, Случайный</b> — шар забит, серия продолжается.</p><p><b>Промах, Отыгрыш, Штраф</b> — ход переходит сопернику.</p><p class="mut">Шары, партии и статистика считаются сами.</p>'},
     {el:lb('fSimple'),title:'Только счёт',text:'<p>Если статистика ударов не нужна — включите, останутся только кнопки счёта.</p>'},
     {el:'#undoBtn',title:'Ошиблись?',text:'<p><b>«Отменить»</b> возвращает последнее действие. На компьютере — <b>Ctrl+Z</b>.</p>'},
@@ -2615,7 +2633,7 @@ function renderCompact(){
   cp(0); cp(1);
   const t=S.players[S.turn]; $('cWho').innerHTML=`▶ ${esc(isPair()&&t.name2?(curM(S.turn)?t.name2:t.name):t.name)}${S.series>1?` · серия ${S.series}`:''}${isLong()&&!S.cfg.simple?` · на столе ${S.onT??16}`:''}`;
   const left=S.shot.extN-t.extUsed; const ce=$('cExt'); ce.textContent=`+${S.shot.ext} (${Math.max(0,left)})`; ce.disabled=S.shot.mode!=='down'||left<=0;
-  $('cPause').textContent=S.clock.running?'⏸ Таймер':'▶ Таймер';
+  $('cPause').textContent=S.clock.running?'⏸ Таймер':(!S.clock.running&&S.clock.wait?'▶ Шары встали':'▶ Таймер'); $('cPause').classList.toggle('go',!S.clock.running&&!!S.clock.wait);
   $('cScr').querySelectorAll('option').forEach(o=>o.hidden=!!((S.cfg.simple&&['frame','match','chart'].includes(o.value))||(!isPro()&&PRO_SCR.includes(o.value))));
   $('cScr').value=S.screen;
   if(!sg) $('cGrid').querySelector('[data-ca=foul] small').textContent=foulTxt(true);
