@@ -328,7 +328,8 @@ const PULSOID_AUTH = (process.env.PULSOID_AUTH || 'https://pulsoid.net').replace
 const PULSOID_API = (process.env.PULSOID_API || 'https://dev.pulsoid.net').replace(/\/$/, '');
 const PULSOID_WS = (process.env.PULSOID_WS || PULSOID_API.replace(/^http/, 'ws')).replace(/\/$/, '');
 const ULTRA_TIERS = ['ultra', 'uplus'];
-const pulseClient = () => (process.env.PULSOID_CLIENT_ID || get('settings', {}).pulsoidClient || '').trim();
+const PULSOID_DEFAULT_CLIENT = '12e7bd94-91ab-4ecc-b301-4c1b773f8cee'; // приложение «Billiard Base» на pulsoid.net (Client ID не секретный)
+const pulseClient = () => (process.env.PULSOID_CLIENT_ID || get('settings', {}).pulsoidClient || PULSOID_DEFAULT_CLIENT).trim();
 const pulseLinks = (club) => get(K(club, 'pulse'), []);
 const clubUltra = (club) => { const c = clubById(club); return !!c && (c.forever || tablesOf(club).some(t => ULTRA_TIERS.includes(tierOf(t.id)))); };
 const hrConn = new Map(); // 'клуб:привязка' -> {ws, bpm, at, fails, timer, token}
