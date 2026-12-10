@@ -775,9 +775,10 @@ const server = http.createServer(async (req, res) => {
       }
       res.writeHead(200, { ...head, 'Content-Length': buf.length }); return res.end(buf);
     }
-    if (p.startsWith('/fonts/') || p.startsWith('/js/') || p.startsWith('/brand/')) return serveFile(res, p, true);
+    if (p.startsWith('/fonts/') || p.startsWith('/js/') || p.startsWith('/brand/') || p.startsWith('/land/')) return serveFile(res, p, true);
     if (p === '/login') return serveFile(res, 'login.html');
     if (p === '/privacy') return serveFile(res, 'privacy.html');
+    if (p === '/about') return serveFile(res, 'landing.html');
     if (p === '/register') return authed(req) && !isAdmin(req) ? send(res, 302, '', 'text/plain', { Location: '/' }) : serveFile(res, 'register.html');
     if ((mm = /^\/o\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html');
     if ((mm = /^\/k\/([\w-]+)$/.exec(p))) return serveFile(res, 'control.html'); // экран комментатора (только просмотр)
@@ -795,7 +796,7 @@ const server = http.createServer(async (req, res) => {
       return serveFile(res, 'admin.html');
     }
     if (p === '/') {
-      if (!authed(req)) return send(res, 302, '', 'text/plain', { Location: '/login' });
+      if (!authed(req)) return serveFile(res, 'landing.html'); // гостю — страница о программе и тарифах
       return serveFile(res, 'dashboard.html');
     }
     send(res, 404, 'Not found', 'text/plain');
