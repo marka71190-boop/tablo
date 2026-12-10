@@ -83,17 +83,20 @@ section{padding:70px 0}
 .list li:before{content:'';flex:none;width:22px;height:22px;margin-top:2px;border-radius:50%;background:rgba(117,249,183,.15) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' stroke='%2375F9B7' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/15px no-repeat}
 .list b{color:#fff}
 /* тарифы */
-.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:30px;align-items:stretch}
+.plans{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:30px;align-items:stretch}
 .pl{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px 22px;display:flex;flex-direction:column}
 .pl.hot{border:2px solid var(--mint);background:linear-gradient(180deg,rgba(117,249,183,.07),var(--card) 40%)}
 .pl .badge{position:absolute;top:-13px;left:22px;background:var(--mint);color:var(--navy);font:600 13px Oswald;letter-spacing:1px;text-transform:uppercase;border-radius:999px;padding:3px 12px}
 .pl h3{font-size:26px;letter-spacing:1.5px}
 .pl .for{color:var(--mut);font-size:15px;margin:2px 0 16px;min-height:46px}
-.pl .pr{font:600 40px Oswald;line-height:1}.pl .pr small{font:400 15px 'Roboto Condensed';color:var(--mut);margin-left:6px}
+.pl .pr{font:600 36px Oswald;line-height:1.1}.pl .pr small{white-space:nowrap;font:400 15px 'Roboto Condensed';color:var(--mut);margin-left:6px}
 .pl ul{list-style:none;margin:20px 0 24px;display:grid;gap:9px;font-size:15px}
 .pl li{display:flex;gap:10px}.pl li:before{content:'✓';color:var(--mint);font-weight:700}
 .pl li.no{color:#5d6782}.pl li.no:before{content:'—';color:#5d6782}
 .pl .btn{margin-top:auto}
+.tkband{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-top:16px;background:linear-gradient(90deg,rgba(117,249,183,.12),rgba(0,23,136,.35));border:1px solid rgba(117,249,183,.35);border-radius:16px;padding:18px 22px}
+.tkband b{display:block;font:600 21px Oswald;text-transform:uppercase;letter-spacing:.5px}.tkband span{color:#c9d2e6;font-size:15px}
+.tkwrap{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;max-width:860px}
 .pnote{color:var(--mut);font-size:15px;margin-top:16px}
 .cmp{margin-top:34px;overflow-x:auto;border:1px solid var(--line);border-radius:14px}
 .cmp table{width:100%;border-collapse:collapse;min-width:620px;font-size:15px}
@@ -122,6 +125,7 @@ section{padding:70px 0}
 .final .lead{margin:0 auto 26px}
 footer.legal{border-top:1px solid var(--line)}
 [hidden]{display:none!important}
+@media(max-width:1180px){.plans{grid-template-columns:1fr 1fr}}
 @media(max-width:980px){
   .hero .w,.panel .w{grid-template-columns:1fr}
   .shot{margin-bottom:40px}
@@ -142,7 +146,7 @@ footer.legal{border-top:1px solid var(--line)}
 <body>
 <header class="top"><div class="w">
   <a class="lg" href="/about" aria-label="Billiard Base"><img src="/brand/bb-logo.svg" alt="Billiard Base"></a>
-  <nav><a href="#features">Возможности</a><a href="#screens">Эфир</a><a href="#plans">Тарифы</a><a href="#start">Как начать</a><a href="#faq">Вопросы</a></nav>
+  <nav><a href="#features">Возможности</a><a href="#screens">Эфир</a><a href="#plans">Тарифы</a><a href="#turnkey">Под ключ</a><a href="#start">Как начать</a><a href="#faq">Вопросы</a></nav>
   <span class="act"><a class="btn s" id="hdrLogin" href="/login">Войти</a><a class="btn p" id="hdrCta" href="/register">Попробовать</a></span>
 </div></header>
 
@@ -234,30 +238,45 @@ footer.legal{border-top:1px solid var(--line)}
       <ul><li><span><b>Наш оператор</b> ведёт пульт: счёт, статистика, экраны</span></li><li><span><b>Продакшн трансляции</b> под ключ</span></li><li>Все возможности PRO</li><li>2 стола в день — скидка 10%, 3 — 15%, 4 и больше — 20%</li><li>Заказ на 2+ дня — ещё −5%</li></ul>
       <a class="btn s" href="/register">Заказать трансляцию</a>
     </div>
+    <div class="pl">
+      <h3>Ultra Plus</h3><div class="for">ULTRA и комментатор в эфире</div>
+      <div class="pr" data-price="uplus">27 000 ₽<small>стол / день</small></div>
+      <ul><li>Всё из ULTRA: оператор и продакшн</li><li><span><b>Комментатор</b> ведёт трансляцию</span></li><li><span>Скидки ULTRA действуют на часть ULTRA; комментатор — <b data-comm>7 000 ₽</b> без скидки</span></li></ul>
+      <a class="btn s" href="/register">Заказать с комментатором</a>
+    </div>
   </div>
+  <div class="tkband"><div><b>Нужен весь турнир под ключ?</b><span>Трансляция, статистика и комментатор на все дни — посчитаем стоимость под ваш турнир.</span></div><a class="btn p" href="#turnkey">Рассчитать турнир</a></div>
   <p class="pnote">Оплата — из кабинета клуба: выбираете столы и дни, оформляете заявку, отправляете её нам в мессенджер. Как только оплата пришла — дни включаются сами.</p>
   <div class="cmp"><details><summary>Сравнить тарифы подробно ▾</summary><table>
-    <tr><th>Возможность</th><th>Basic</th><th>Pro</th><th>Ultra</th></tr>
-    <tr><td>Табло счёта, партии и шары</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Статистика партии и встречи</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Перерыв, вставки</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Пульт с телефона, несколько пультов</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>База игроков</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Без логотипа Billiard Base в эфире</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Фото игроков и в полный рост</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Экраны VS, победитель, график, мини-счёт</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Таймер удара, секундомер матча</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Матч на время и буллиты</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Турнирная сетка из Excel</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>История матчей</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Экран комментатора</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Опрос зрителей «Кто победит?»</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Логотипы спонсоров в эфире и статистике</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Звук на колонку</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td><b>Оператор пульта от Billiard Base</b></td><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
-    <tr><td><b>Продакшн трансляции под ключ</b></td><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
-    <tr><td>Пакетная скидка за столы и дни</td><td class="n">—</td><td class="n">—</td><td class="y">до 25%</td></tr>
+    <tr><th>Возможность</th><th>Basic</th><th>Pro</th><th>Ultra</th><th>Ultra Plus</th></tr>
+    <tr><td>Табло счёта, партии и шары</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Статистика партии и встречи</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Перерыв, вставки</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Пульт с телефона, несколько пультов</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>База игроков</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Без логотипа Billiard Base в эфире</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Фото игроков и в полный рост</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Экраны VS, победитель, график, мини-счёт</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Таймер удара, секундомер матча</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Матч на время и буллиты</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Турнирная сетка из Excel</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>История матчей</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Экран комментатора</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Опрос зрителей «Кто победит?»</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Логотипы спонсоров в эфире и статистике</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Звук на колонку</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td><b>Оператор пульта от Billiard Base</b></td><td class="n">—</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td><b>Продакшн трансляции под ключ</b></td><td class="n">—</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td><b>Комментатор в эфире</b></td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
+    <tr><td>Пакетная скидка за столы и дни</td><td class="n">—</td><td class="n">—</td><td class="y">до 25%</td><td class="y">до 25%</td></tr>
   </table></details></div>
+</div></section>
+
+<section id="turnkey"><div class="w">
+  <span class="kick">Турнир под ключ</span>
+  <h2>Весь турнир — на нас</h2>
+  <p class="lead">Трансляция с оператором и продакшном, табло и статистика, комментатор — на все дни турнира. Стоимость считаем отдельно под ваш формат.</p>
+  <div class="tkwrap"><div data-turnkey></div></div>
 </div></section>
 
 <section id="start" style="background:linear-gradient(180deg,var(--bg),#081225)"><div class="w">
@@ -281,6 +300,8 @@ footer.legal{border-top:1px solid var(--line)}
     <details><summary>Как оплатить?</summary><p>В кабинете клуба, вкладка «Оплата»: выберите тариф, столы и дни, нажмите «Оформить заявку» и отправьте её нам в мессенджер. Мы пришлём реквизиты, после оплаты дни включатся автоматически.</p></details>
     <details><summary>Можно на одних столах PRO, на других BASIC?</summary><p>Да. Тариф выбирается для каждого стола на каждый день отдельно — например, финальный стол в PRO, остальные в BASIC.</p></details>
     <details><summary>Что входит в ULTRA?</summary><p>Трансляцию делаем мы: наш оператор ведёт пульт — счёт, статистику ударов, экраны эфира, — а продакшн трансляции берём на себя под ключ. Вам не нужно выделять человека на табло. Детали конкретного турнира согласуем после заявки.</p></details>
+    <details><summary>Что входит в ULTRA PLUS?</summary><p>Всё из ULTRA — наш оператор и продакшн трансляции — и комментатор, который ведёт эфир. Комментатор стоит 7 000 ₽ за стол в игровой день; скидки ULTRA за число столов и дней на эту часть не распространяются.</p></details>
+    <details><summary>Можно заказать весь турнир под ключ?</summary><p>Да. Оставьте заявку в блоке «Турнир под ключ»: даты, число столов, что нужно — трансляция, статистика, комментатор. Мы посчитаем стоимость под ваш турнир и свяжемся.</p></details>
     <details><summary>Сколько столов можно подключить?</summary><p>При регистрации — до 10, дальше добавим по запросу. У каждого стола своя ссылка для OBS и свой пульт.</p></details>
     <details><summary>Что будет, если интернет пропадёт?</summary><p>Табло в эфире продолжает показывать последний счёт. Пульт показывает статус связи и переподключается сам; после восстановления связи сделайте следующее действие — счёт обновится в эфире.</p></details>
   </div>
@@ -294,6 +315,7 @@ footer.legal{border-top:1px solid var(--line)}
 
 <footer class="legal"></footer>
 <script src="/js/legal.js?v=1"></script>
+<script src="/js/turnkey.js?v=2"></script>
 <script>
 const $=id=>document.getElementById(id);
 const SCR=[['/land/bug.webp','Плашка счёта: партии и шары, чей удар, таймер удара и время матча.'],['/land/frame.webp','Статистика текущей партии — показывается между партиями или по кнопке.'],['/land/match.webp','Итоговая статистика встречи по всем партиям.'],['/land/chart.webp','График забитых шаров по ходу матча — видно, кто и когда перехватил игру.'],['/land/vs.webp','Представление игроков перед матчем.']];
@@ -301,9 +323,10 @@ SCR.slice(1).forEach(([u])=>{ const i=new Image(); i.src=u; });
 function scr(i){ $('scrImg').src=SCR[i][0]; $('scrCap').textContent=SCR[i][1]; document.querySelectorAll('#scrTabs button').forEach(b=>b.classList.toggle('act',+b.dataset.i===i)); }
 $('scrTabs').onclick=e=>{ const b=e.target.closest('button'); if(b) scr(+b.dataset.i); }; scr(0);
 const rub=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
-const TN={basic:'BASIC',pro:'PRO',ultra:'ULTRA'};
+const TN={basic:'BASIC',pro:'PRO',ultra:'ULTRA',uplus:'ULTRA PLUS'};
 const days=n=>n+' '+(n%10===1&&n%100!==11?'день':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'дня':'дней');
 fetch('/api/register').then(r=>r.json()).then(j=>{
+  if(j.comm) document.querySelectorAll('[data-comm]').forEach(e=>e.textContent=rub(j.comm));
   if(j.price) document.querySelectorAll('[data-price]').forEach(e=>{ const v=j.price[e.dataset.price]; if(v) e.firstChild.textContent=rub(v); });
   if(j.open&&j.trialDays) $('trial').innerHTML=`🎁 После регистрации — <b>${days(j.trialDays)} ${TN[j.trialTier]||''} бесплатно</b>`;
   if(!j.open) document.querySelectorAll('a[href="/register"]').forEach(a=>{ a.href='#faq'; });

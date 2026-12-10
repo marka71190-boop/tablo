@@ -85,7 +85,8 @@ input[type=file].in{padding:8px;font-size:14px}
 body.club #addTable,body.club [data-tab=settings]{display:none!important} /* клуб: столы и резервные копии ведёт администратор */
 [hidden]{display:none!important}
 .ph{font:600 18px Oswald;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px}
-.ptiers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ptiers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:1000px){.ptiers{grid-template-columns:1fr 1fr}}
 .pt{background:#070b16;border:2px solid #1d2742;border-radius:12px;padding:14px;text-align:left;color:#e9edf5;display:flex;flex-direction:column;gap:6px}
 .pt.act{border-color:#75F9B7;background:rgba(117,249,183,.07)}
 .pt b{font:600 20px Oswald;letter-spacing:1px}.pt .pr{font:600 18px Oswald;color:#75F9B7}.pt .pr small{font:400 13px 'Roboto Condensed';color:#8590aa}
@@ -100,7 +101,7 @@ body.club #addTable,body.club [data-tab=settings]{display:none!important} /* к�
 .pcal td.c{height:40px;cursor:pointer;color:#cfd6e6;font-size:11px;letter-spacing:.5px}
 .pcal td.c:hover{background:#141d33}
 .pcal td.c.sel{background:#75F9B7;color:#001788;font-weight:700}
-.pcal td.c.paid{cursor:default;background:#122019;color:#75F9B7}.pcal td.c.paid.pro,.pcal td.c.paid.ultra{background:#2c2510;color:#f1d58a}
+.pcal td.c.paid{cursor:default;background:#122019;color:#75F9B7}.pcal td.c.paid.pro,.pcal td.c.paid.ultra,.pcal td.c.paid.uplus{background:#2c2510;color:#f1d58a}
 .pcal td.c.wait{background:repeating-linear-gradient(45deg,#141d33,#141d33 6px,#1b2540 6px,#1b2540 12px);color:#8590aa}
 .psum{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px}
 .psum .t{font-size:15px;color:#aab4cb}.psum .t b{font:600 26px Oswald;color:#fff;margin-right:6px}.psum .t s{color:#6c7792;margin-right:6px}
@@ -113,6 +114,7 @@ a.payl{color:#75F9B7;font-size:13px;margin-left:4px}
 @media(max-width:700px){.ptiers{grid-template-columns:1fr}}
 </style>
 <script src="/js/tour.js?v=1" defer></script>
+<script src="/js/turnkey.js?v=2" defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -190,6 +192,12 @@ a.payl{color:#75F9B7;font-size:13px;margin-left:4px}
       <h3 class="ph">Мои заявки</h3>
       <div id="pOrders"></div>
     </div>
+    <div class="card" style="margin-top:12px">
+      <h3 class="ph">Турнир под ключ</h3>
+      <p class="muted" style="margin-bottom:12px">Трансляция с оператором и продакшном, табло и статистика, комментатор — на все дни турнира. Стоимость считаем отдельно под ваш формат.</p>
+      <div id="tkLeads"></div>
+      <div id="tkForm"></div>
+    </div>
   </section>
 
   <section class="view" id="v-settings">
@@ -260,29 +268,35 @@ async function formData(root){
 const initials=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
 
 /* ---------- оплата: заявка и отправка в мессенджер ---------- */
-const PRICE_DEF={basic:2500,pro:5000,ultra:20000};
+const PRICE_DEF={basic:2500,pro:5000,ultra:20000,uplus:27000};
 const TIER_INFO={
   basic:['Табло счёта для трансляции','Статистика партии','Перерыв и вставки','Логотип Billiard Base в эфире'],
   pro:['Всё из BASIC, без нашего логотипа','Фото игроков, VS, экран победителя','Таймер удара, матч на время, буллиты','Сетка, история, комментатор, спонсоры, звук'],
-  ultra:['Трансляция под ключ: наш оператор ведёт пульт','Продакшн трансляции — наш','Все возможности PRO','Скидка: 2 стола −10%, 3 — −15%, 4+ — −20%, на 2+ дня — ещё −5%']};
+  ultra:['Трансляция под ключ: наш оператор ведёт пульт','Продакшн трансляции — наш','Все возможности PRO','Скидка: 2 стола −10%, 3 — −15%, 4+ — −20%, на 2+ дня — ещё −5%'],
+  uplus:['Всё из ULTRA: оператор и продакшн','Комментатор в эфире','Скидки ULTRA — на часть ULTRA','Комментатор — без скидки']};
 let PB=null, PT='pro', PSEL=new Set(), PLAST=null;
 const rub=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
 const WDN=['вс','пн','вт','ср','чт','пт','сб'];
 const addD=(d,k)=>new Date(Date.parse(d+'T12:00:00Z')+k*864e5).toISOString().slice(0,10);
 const wdOf=d=>new Date(d+'T12:00:00Z').getUTCDay();
 function pPrice(items){ // как на сервере: скидка ULTRA за число столов в день и +5 п.п. за 2+ дня
-  const P=(PB&&PB.price)||PRICE_DEF; let sum=0; const u=new Map();
-  for(const it of items){ if(it.tier==='ultra') u.set(it.date,(u.get(it.date)||0)+1); else sum+=P[it.tier]||0; }
+  const P=(PB&&PB.price)||PRICE_DEF, CM=(PB&&PB.comm)||7000; let sum=0; const u=new Map();
+  for(const it of items){ if(it.tier==='ultra'||it.tier==='uplus') u.set(it.date,(u.get(it.date)||0)+1); else sum+=P[it.tier]||0; if(it.tier==='uplus') sum+=CM; }
   const ex=u.size>=2?5:0; let full=sum, us=0;
   for(const n of u.values()){ const f=n*P.ultra, d=n>=4?20:n===3?15:n===2?10:0; full+=f; us+=Math.round(f*(100-d-ex)/100); }
   return {sum:sum+us,full};
 }
 async function loadPay(){
-  PB=await api('/api/billing'); renderPay();
+  PB=await api('/api/billing'); renderPay(); loadLeads();
+  if(!$('tkForm')._done&&window.Turnkey){ $('tkForm')._done=1; window.TK_PREFILL={person:PB.club.person,phone:PB.club.phone,place:PB.club.name}; Turnkey.render($('tkForm')); }
 }
+const TK_ST={new:'новая',work:'считаем',agreed:'согласована',done:'проведён',lost:'отменена'}, TK_SV={stream:'трансляция',stats:'статистика',comm:'комментатор'};
+async function loadLeads(){ const L=await api('/api/leads').catch(()=>[]);
+  $('tkLeads').innerHTML=L.length?L.map(l=>`<div class="po"><div><b>${esc(l.title||'Турнир')}</b><span class="st ${l.price!=null?'paid':'wait'}">${TK_ST[l.status]||l.status}</span> <span class="muted">${l.from?dm(l.from):''}${l.to&&l.to!==l.from?'–'+dm(l.to):''}${l.tables?' · столов: '+l.tables:''}</span><br><span class="muted">${l.services.map(x=>TK_SV[x]).join(', ')}</span></div><div>${l.price!=null?`<b style="font:600 20px Oswald">${rub(l.price)}</b>`:'<span class="muted">стоимость считаем</span>'}</div></div>`).join('')+'<div style="height:10px"></div>':''; }
+document.addEventListener('tk:sent',()=>setTimeout(loadLeads,300));
 function renderPay(){
   if(!PB) return; const P=PB.price;
-  $('pTiers').innerHTML=['basic','pro','ultra'].map(t=>`<button class="pt ${t===PT?'act':''}" data-t="${t}"><b>${TN[t]}</b><span class="pr">${rub(P[t])} <small>стол / день</small></span><ul>${TIER_INFO[t].map(x=>`<li>${x}</li>`).join('')}</ul></button>`).join('');
+  $('pTiers').innerHTML=['basic','pro','ultra','uplus'].map(t=>`<button class="pt ${t===PT?'act':''}" data-t="${t}"><b>${TN[t]}</b><span class="pr">${rub(P[t])} <small>стол / день</small></span><ul>${TIER_INFO[t].map(x=>`<li>${x}</li>`).join('')}</ul></button>`).join('');
   const dates=Array.from({length:28},(_,k)=>addD(PB.today,k));
   const wait=new Set(); PB.orders.filter(o=>o.status==='wait').forEach(o=>o.items.forEach(it=>wait.add(it.table+'|'+it.date)));
   $('pCal').innerHTML=PB.tables.length?`<table><tr><th class="tn">Стол</th>${dates.map(d=>`<th data-col="${d}" class="${wdOf(d)%6===0?'we':''} ${d===PB.today?'td':''}">${d===PB.today?'сегодня':WDN[wdOf(d)]}<br>${dm(d)}</th>`).join('')}</tr>
@@ -310,7 +324,7 @@ function showSend(o){
   if(c.email) b.push(`<a href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Заявка на оплату №'+o.id.slice(0,6).toUpperCase())}&body=${enc}" style="background:#141d33;border:1px solid #26314f">✉ ${esc(c.email)}</a>`);
   if(c.phone) b.push(`<a href="tel:${esc(c.phone.replace(/[^\d+]/g,''))}" style="background:#141d33;border:1px solid #26314f">📞 ${esc(c.phone)}</a>`);
   const d=$('pDone'); d.hidden=false;
-  d.innerHTML=`<h3 class="ph">Заявка оформлена — отправьте её нам</h3><p class="muted">Нажмите на мессенджер: текст заявки скопируется, вставьте его в чат. Мы пришлём реквизиты для оплаты. Как только оплата придёт, дни включатся сами.</p>${o.items.some(it=>it.tier==='ultra')?'<p class="muted" style="margin-top:6px">В заявке есть ULTRA — трансляцию проведут наш оператор и продакшн. Свяжемся, чтобы согласовать детали турнира.</p>':''}
+  d.innerHTML=`<h3 class="ph">Заявка оформлена — отправьте её нам</h3><p class="muted">Нажмите на мессенджер: текст заявки скопируется, вставьте его в чат. Мы пришлём реквизиты для оплаты. Как только оплата придёт, дни включатся сами.</p>${o.items.some(it=>it.tier==='ultra'||it.tier==='uplus')?`<p class="muted" style="margin-top:6px">В заявке есть ULTRA${o.items.some(it=>it.tier==='uplus')?' PLUS — трансляцию проведут наш оператор, продакшн и комментатор':' — трансляцию проведут наш оператор и продакшн'}. Свяжемся, чтобы согласовать детали турнира.</p>`:''}
     <pre>${esc(t)}</pre><div class="msg">${b.join('')}<button style="background:#141d33;border:1px solid #26314f" data-copy-o>📋 Скопировать текст</button></div>`;
   d._t=t; d.scrollIntoView({behavior:'smooth',block:'center'});
 }
@@ -342,7 +356,7 @@ document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button'); 
 
 /* ---------- tables ---------- */
 let TABLES=[];
-const TN={basic:'BASIC',pro:'PRO',ultra:'ULTRA'};
+const TN={basic:'BASIC',pro:'PRO',ultra:'ULTRA',uplus:'ULTRA PLUS'};
 const dm=d=>{ const [y,m,dd]=d.split('-'); return `${+dd}.${m}`; };
 function planHTML(t){ const p=t.plan||{};
   if(p.forever) return '<div class="plan"><span class="pb ultra">ULTRA · бессрочно</span></div>';
@@ -613,10 +627,10 @@ $('brExport').onclick=async()=>{
 $('brClear').onclick=e=>confirmBtn(e.target,async()=>{ await api('/api/bracket',{method:'DELETE'}); BRK=null; renderBr(); toast('Сетка очищена'); },'Точно очистить?');
 
 /* ---------- обучение (тур по странице столов) ---------- */
-const TIER_RANK={basic:1,pro:2,ultra:3};
+const TIER_RANK={basic:1,pro:2,ultra:3,uplus:4};
 function clubTier(){ let best=''; (TABLES||[]).forEach(t=>{ const p=t.plan||{}, k=p.forever?'ultra':p.tier; if(k&&(TIER_RANK[k]||0)>(TIER_RANK[best]||0)) best=k; }); return best; }
 function dashTour(){
-  const tr=clubTier(), pro=tr==='pro'||tr==='ultra';
+  const tr=clubTier(), pro=tr==='pro'||tr==='ultra'||tr==='uplus';
   showTab('tables');
   const steps=[
     {logo:1,title:'Добро пожаловать!',text:`<p>Это <b>Billiard Base</b> — табло для трансляций бильярда.</p><p>${tr?`Ваш тариф сегодня: <b>${TN[tr]}</b>.`:'Сегодня столы не оплачены — подписку продлевает администратор.'}</p><p class="mut">За пару минут покажем, как вывести табло в эфир и вести матч.</p>`},

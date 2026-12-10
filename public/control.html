@@ -999,10 +999,10 @@ function save(){
 /* ---- тариф стола: BASIC / PRO / ULTRA; без оплаты — «Подписка закончилась» ---- */
 let PLAN=null;
 const tier=()=>PLAN?PLAN.tier:'ultra'; // пока сервер не ответил — ничего не ограничиваем
-const isPro=()=>{ const t=tier(); return t==='pro'||t==='ultra'; };
+const isPro=()=>{ const t=tier(); return t==='pro'||t==='ultra'||t==='uplus'; };
 const locked=()=>!!(PLAN&&!PLAN.tier);
 const PRO_SCR=['vs','winner','bracket','chart','poll','side'];
-const TIER_NAME={basic:'BASIC',pro:'PRO',ultra:'ULTRA'};
+const TIER_NAME={basic:'BASIC',pro:'PRO',ultra:'ULTRA',uplus:'ULTRA PLUS'};
 // BASIC: без фото, секундомера, таймера удара и рекламы в табло; настройки клуба не трогаем — только показ
 function withPlan(fn){
   if(!S||!S.cfg||isPro()) return fn();

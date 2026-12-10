@@ -30,7 +30,13 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
 .tag{font:500 12px 'Roboto Condensed';letter-spacing:1px;text-transform:uppercase;background:#2c2510;color:#f1d58a;border:1px solid #c9a14a;border-radius:6px;padding:2px 8px;white-space:nowrap}
 .meta a{color:#75F9B7}
 .cts.c3{grid-template-columns:repeat(3,1fr)}.cts.c3 .btn{grid-column:3}
+.tag.lnew{background:#2c2510;color:#f1d58a;border-color:#c9a14a}
 .tag.wait{background:#2c2510;color:#f1d58a;border-color:#c9a14a;cursor:pointer}
+.ld{border-top:1px solid #1d2742;padding:12px 0;display:grid;grid-template-columns:1fr 360px;gap:14px}.ld:first-child{border:0}
+.ld .h{font-weight:600;font-size:17px}.ld .sv{display:inline-block;font-size:12px;letter-spacing:.5px;text-transform:uppercase;border:1px solid #26314f;border-radius:6px;padding:1px 7px;margin:4px 4px 0 0;color:#cfd6e6}
+.ld .ctl{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ld .ctl textarea{grid-column:1/-1;min-height:56px;font:inherit;font-size:15px}.ld .ctl .row{grid-column:1/-1}
+.ld.st-new{background:linear-gradient(90deg,rgba(201,161,74,.08),transparent)}
+@media(max-width:900px){.ld{grid-template-columns:1fr}}
 .tag.reg{background:rgba(117,249,183,.12);color:#75F9B7;border-color:rgba(117,249,183,.5)}
 .meta{color:#8590aa;font-size:14px;margin:6px 0 12px;line-height:1.5}
 .meta b{color:#e9edf5;font-weight:600}
@@ -51,7 +57,7 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
 .cal td{width:44px;height:40px;cursor:pointer;user-select:none}
 .cal td.sel{outline:3px solid #e4002b;outline-offset:-3px}
 .c{display:inline-grid;place-items:center;width:26px;height:24px;border-radius:6px;font:700 13px Oswald;font-style:normal}
-.c.basic{background:#26314f;color:#cfd6e6}.c.pro{background:#c9a14a;color:#14110a}.c.ultra{background:#11793f;color:#fff}.c.wait{background:transparent;border:1px dashed #c9a14a;color:#f1d58a}
+.c.basic{background:#26314f;color:#cfd6e6}.c.pro{background:#c9a14a;color:#14110a}.c.ultra{background:#11793f;color:#fff}.c.uplus{background:#6B3FF2;color:#fff}.c.wait{background:transparent;border:1px dashed #c9a14a;color:#f1d58a}
 .lg{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#8590aa;font-size:13px;margin-left:auto}
 .ord{display:grid;gap:10px;margin-top:12px;background:#070b16;border-radius:12px;padding:12px}
 .tiers{display:flex;gap:6px;flex-wrap:wrap}.tiers button{flex:1;min-width:120px;border:1px solid #26314f;background:#141d33;color:#e9edf5;border-radius:10px;padding:10px;font:600 15px Oswald;letter-spacing:1px}
@@ -84,6 +90,12 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
     <p class="muted" style="margin-top:8px">Клуб входит на этот же сайт по своему логину и паролю и видит только свои столы, игроков и историю.</p>
   </div>
 
+  <div class="card" id="leadsCard" style="margin-bottom:12px">
+    <h3>Турниры под ключ <span class="tag lnew" id="leadsNew" hidden></span></h3>
+    <p class="muted" style="margin-bottom:10px">Заявки с сайта и из кабинетов: трансляция, статистика, комментатор на весь турнир. Назначьте стоимость — клуб увидит её в кабинете, во вкладке «Оплата».</p>
+    <div id="leads"></div>
+  </div>
+
   <div class="grid" id="clubs"></div>
 
   <div class="card" id="days" style="margin-top:12px" hidden>
@@ -92,7 +104,7 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
     <div class="row" style="margin-bottom:10px"><button class="btn s sm" id="dPrev">← раньше</button><button class="btn s sm" id="dNext">позже →</button><span class="lg"><i class="c basic">B</i> BASIC <i class="c pro">P</i> PRO <i class="c ultra">U</i> ULTRA <i class="c wait">…</i> ждёт оплаты</span></div>
     <div class="cal" id="dCal"></div>
     <div class="ord">
-      <div class="tiers" id="dTier"><button data-t="basic">BASIC · 2 500</button><button data-t="pro" class="act">PRO · 5 000</button><button data-t="ultra">ULTRA · 20 000</button></div>
+      <div class="tiers" id="dTier"><button data-t="basic">BASIC · 2 500</button><button data-t="pro" class="act">PRO · 5 000</button><button data-t="ultra">ULTRA · 20 000</button><button data-t="uplus">ULTRA PLUS · 27 000</button></div>
       <div class="sum" id="dSum">Выберите клетки</div>
       <div class="row"><label class="muted">Своя сумма, ₽ <input class="in" id="dOwn" type="number" min="0" placeholder="как в расчёте" style="width:150px"></label><input class="in" id="dNote" placeholder="Заметка (необязательно)" style="flex:1;min-width:180px;width:auto"></div>
       <div class="row"><button class="btn" id="dOrder">Создать заказ — ждёт оплаты</button><button class="btn g" id="dPaid">Оплачено — включить сразу</button><button class="btn d sm" id="dClear">Снять выбранные дни</button><button class="btn s sm" id="dReset">Сбросить выбор</button></div>
@@ -107,7 +119,7 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
     <form class="cts" id="reg">
       <label style="flex-direction:row;align-items:center;gap:8px;font-size:15px;color:#e9edf5"><input type="checkbox" name="regOpen"> Регистрация открыта</label>
       <label>Пробных дней (0 — без пробы)<input class="in" name="trialDays" type="number" min="0" max="14"></label>
-      <label>Тариф пробных дней<select class="in" name="trialTier"><option value="basic">BASIC</option><option value="pro">PRO</option><option value="ultra">ULTRA</option></select></label>
+      <label>Тариф пробных дней<select class="in" name="trialTier"><option value="basic">BASIC</option><option value="pro">PRO</option><option value="ultra">ULTRA</option><option value="uplus">ULTRA PLUS</option></select></label>
       <button class="btn g">Сохранить</button>
     </form>
   </div>
@@ -189,7 +201,7 @@ $('cts').onsubmit=async e=>{ e.preventDefault(); await api('/api/admin/settings'
 $('toMain').onclick=async e=>{ e.preventDefault(); await api('/api/admin/as',{method:'POST',body:{club:'main'}}); location.href='/'; };
 $('logout').onclick=async()=>{ await fetch('/api/logout'); location.href='/login'; };
 /* ---------- дни и оплата ---------- */
-const TN={basic:'BASIC',pro:'PRO',ultra:'ULTRA'}, TL={basic:'B',pro:'P',ultra:'U'};
+const TN={basic:'BASIC',pro:'PRO',ultra:'ULTRA',uplus:'ULTRA PLUS'}, TL={basic:'B',pro:'P',ultra:'U',uplus:'U+'};
 let DC=null, DSTART=null, SEL=new Set(), TIER='pro';
 const addDays=(d,n)=>{ const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
 const dm=d=>{ const [y,m,dd]=d.split('-'); return `${+dd}.${m}`; };
@@ -250,7 +262,26 @@ $('dOrders').onclick=async e=>{ const b=e.target.closest('button'); if(!b) retur
   if(b.dataset.txt){ const o=DC.orders.find(x=>x.id===b.dataset.txt), t=orderText(o); try{ await navigator.clipboard.writeText(t); toast('Текст скопирован — вставьте в чат'); }catch(_){ prompt('Текст для клиента:',t); } }
   if(b.dataset.cancel) confirmBtn(b,async()=>{ await api('/api/admin/orders/'+b.dataset.cancel,{method:'DELETE'}); toast('Заказ отменён'); openDays(DC.club.id); },'Отменить заказ?');
 };
-load(); loadCts();
+const LST={new:'Новая',work:'Считаем',agreed:'Согласована',done:'Проведён',lost:'Отказ'}, LSV={stream:'трансляция: оператор и продакшн',stats:'табло и статистика',comm:'комментатор'};
+let LEADS=[];
+const dmy=d=>d?d.split('-').reverse().join('.'):'';
+function leadText(l){ return `Турнир под ключ${l.title?': '+l.title:''}\n${l.from?'Даты: '+dmy(l.from)+(l.to&&l.to!==l.from?' – '+dmy(l.to):''):''}${l.tables?'\nСтолов: '+l.tables:''}\nВходит: ${l.services.map(x=>LSV[x]).join(', ')}${l.price!=null?'\nСтоимость: '+rub(l.price):''}`; }
+async function loadLeads(){ LEADS=await api('/api/admin/leads'); const n=LEADS.filter(l=>l.status==='new').length; $('leadsNew').hidden=!n; $('leadsNew').textContent='новых: '+n;
+  $('leads').innerHTML=LEADS.length?LEADS.map(l=>`<div class="ld st-${l.status}" data-l="${l.id}"><div>
+    <div class="h">${esc(l.title||'Турнир без названия')} <span class="muted" style="font-weight:400">· ${new Date(l.created).toLocaleDateString('ru-RU')}${l.clubName?' · клуб «'+esc(l.clubName)+'»':' · с сайта'}</span></div>
+    <div class="muted">${l.from?dmy(l.from)+(l.to&&l.to!==l.from?' – '+dmy(l.to):''):'даты не указаны'}${l.tables?' · столов: '+l.tables:''}${l.place?' · '+esc(l.place):''}</div>
+    <div>${l.services.map(x=>`<span class="sv">${LSV[x]}</span>`).join('')}</div>
+    <div style="margin-top:6px">${esc(l.person||'')} <a href="tel:${esc(l.phone.replace(/[^\d+]/g,''))}" style="color:#75F9B7">${esc(l.phone)}</a></div>
+    ${l.comment?`<div class="muted" style="margin-top:4px;white-space:pre-wrap">${esc(l.comment)}</div>`:''}</div>
+    <div class="ctl"><select class="in" data-f="status">${Object.entries(LST).map(([k,v])=>`<option value="${k}" ${k===l.status?'selected':''}>${v}</option>`).join('')}</select>
+      <input class="in" data-f="price" type="number" min="0" step="500" placeholder="Стоимость, ₽" value="${l.price??''}">
+      <textarea class="in" data-f="note" placeholder="Заметка (видна только вам)">${esc(l.note||'')}</textarea>
+      <span class="row"><button class="btn g sm" data-lsave>Сохранить</button><button class="btn s sm" data-ltxt>Текст для клиента</button><button class="btn d sm" data-ldel>Удалить</button></span></div></div>`).join(''):'<div class="muted">Заявок пока нет.</div>'; }
+$('leads').onclick=async e=>{ const b=e.target.closest('button'); if(!b) return; const row=b.closest('[data-l]'), id=row.dataset.l, l=LEADS.find(x=>x.id===id);
+  if(b.dataset.lsave!=null){ const g=k=>row.querySelector(`[data-f=${k}]`).value; await api('/api/admin/leads/'+id,{method:'PATCH',body:{status:g('status'),price:g('price'),note:g('note')}}); toast('Сохранено'); loadLeads(); }
+  if(b.dataset.ltxt!=null){ const t=leadText(Object.assign({},l,{price:row.querySelector('[data-f=price]').value===''?l.price:+row.querySelector('[data-f=price]').value})); try{ await navigator.clipboard.writeText(t); toast('Текст скопирован'); }catch(_){ prompt('Текст для клиента:',t); } }
+  if(b.dataset.ldel!=null) confirmBtn(b,async()=>{ await api('/api/admin/leads/'+id,{method:'DELETE'}); toast('Заявка удалена'); loadLeads(); },'Удалить?'); };
+load(); loadCts(); loadLeads();
 </script>
 </body>
 </html>
