@@ -264,7 +264,7 @@ const PRICE_DEF={basic:2500,pro:5000,ultra:20000};
 const TIER_INFO={
   basic:['Табло счёта для трансляции','Статистика партии','Перерыв и вставки','Логотип Billiard Base в эфире'],
   pro:['Всё из BASIC, без нашего логотипа','Фото игроков, VS, экран победителя','Таймер удара, матч на время, буллиты','Сетка, история, комментатор, спонсоры, звук'],
-  ultra:['Все возможности PRO','Пакетная скидка: 2 стола −10%, 3 — −15%, 4+ — −20%','Заказ на 2+ дня — ещё −5%']};
+  ultra:['Трансляция под ключ: наш оператор ведёт пульт','Продакшн трансляции — наш','Все возможности PRO','Скидка: 2 стола −10%, 3 — −15%, 4+ — −20%, на 2+ дня — ещё −5%']};
 let PB=null, PT='pro', PSEL=new Set(), PLAST=null;
 const rub=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
 const WDN=['вс','пн','вт','ср','чт','пт','сб'];
@@ -310,7 +310,7 @@ function showSend(o){
   if(c.email) b.push(`<a href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Заявка на оплату №'+o.id.slice(0,6).toUpperCase())}&body=${enc}" style="background:#141d33;border:1px solid #26314f">✉ ${esc(c.email)}</a>`);
   if(c.phone) b.push(`<a href="tel:${esc(c.phone.replace(/[^\d+]/g,''))}" style="background:#141d33;border:1px solid #26314f">📞 ${esc(c.phone)}</a>`);
   const d=$('pDone'); d.hidden=false;
-  d.innerHTML=`<h3 class="ph">Заявка оформлена — отправьте её нам</h3><p class="muted">Нажмите на мессенджер: текст заявки скопируется, вставьте его в чат. Мы пришлём реквизиты для оплаты. Как только оплата придёт, дни включатся сами.</p>
+  d.innerHTML=`<h3 class="ph">Заявка оформлена — отправьте её нам</h3><p class="muted">Нажмите на мессенджер: текст заявки скопируется, вставьте его в чат. Мы пришлём реквизиты для оплаты. Как только оплата придёт, дни включатся сами.</p>${o.items.some(it=>it.tier==='ultra')?'<p class="muted" style="margin-top:6px">В заявке есть ULTRA — трансляцию проведут наш оператор и продакшн. Свяжемся, чтобы согласовать детали турнира.</p>':''}
     <pre>${esc(t)}</pre><div class="msg">${b.join('')}<button style="background:#141d33;border:1px solid #26314f" data-copy-o>📋 Скопировать текст</button></div>`;
   d._t=t; d.scrollIntoView({behavior:'smooth',block:'center'});
 }
