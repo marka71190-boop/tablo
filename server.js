@@ -198,7 +198,7 @@ function checkPw(c, pw) {
   const a = Buffer.from(hashPw(pw, c.salt)), b = Buffer.from(c.hash);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
-const pubClub = (c) => ({ id: c.id, name: c.name, login: c.login || '', tz: c.tz || 'Europe/Moscow', forever: !!c.forever, created: c.created, tables: tablesOf(c.id).length, self: !!c.self, phone: c.phone || '', person: c.person || '', city: c.city || '' });
+const pubClub = (c) => ({ wait: get('orders', []).filter(o => o.club === c.id && o.status === 'wait').length, id: c.id, name: c.name, login: c.login || '', tz: c.tz || 'Europe/Moscow', forever: !!c.forever, created: c.created, tables: tablesOf(c.id).length, self: !!c.self, phone: c.phone || '', person: c.person || '', city: c.city || '' });
 
 // новый клуб: из админки или самостоятельная регистрация (self). Возвращает клуб или { error }
 function createClub(b, maxTables, self) {
@@ -247,8 +247,16 @@ function tierOf(tableId) {
 }
 function planOf(tableId) {
   const club = tableClub.get(tableId), c = club && clubById(club), tier = tierOf(tableId);
-  const st = get('settings', {});
-  return { tier, forever: !!(c && c.forever), day: c ? gameDay(c.tz) : null, contacts: tier ? undefined : { tg: st.tg || '', wa: st.wa || '', phone: st.phone || '' } };
+  return { tier, forever: !!(c && c.forever), day: c ? gameDay(c.tz) : null, contacts: tier ? undefined : contacts() };
+}
+// куда клуб пишет, чтобы оплатить: из админки «Контакты»; если пусто — телефон и почта оператора
+const CONTACT_KEYS = ['tg', 'wa', 'max', 'vk', 'phone', 'email'];
+const DEFAULT_CONTACTS = { phone: '+7 918 075-75-76', email: 'shop@abramov.shop' };
+function contacts() {
+  const st = get('settings', {}), o = {};
+  for (const k of CONTACT_KEYS) o[k] = st[k] || '';
+  if (!CONTACT_KEYS.some(k => o[k])) Object.assign(o, DEFAULT_CONTACTS);
+  return o;
 }
 // ближайшие оплаченные дни стола (для кабинета клуба)
 function upcoming(club, tableId) {
@@ -445,7 +453,7 @@ async function api(req, res, url) {
   if (p === '/api/logout') return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': ['sid=; Path=/; Max-Age=0', 'as=; Path=/; Max-Age=0'] });
   if (p === '/api/me') {
     const x = sess(req), c = x ? clubById(clubOf(req)) : null;
-    return json(res, { auth: !!x, admin: !!x && x.role === 'admin', club: c ? { id: c.id, name: c.name } : null, storage: store.kind, defaultPassword: !!x && x.role === 'admin' && !process.env.ADMIN_PASSWORD, tour: c ? get('tour:' + c.id, {}) : {} });
+    return json(res, { auth: !!x, admin: !!x && x.role === 'admin', club: c ? { id: c.id, name: c.name, forever: !!c.forever } : null, storage: store.kind, defaultPassword: !!x && x.role === 'admin' && !process.env.ADMIN_PASSWORD, tour: c ? get('tour:' + c.id, {}) : {} });
   }
   // обучение: какие туры клуб уже прошёл (страница столов, пульт)
   if (p === '/api/tour' && m === 'POST') {
@@ -501,6 +509,31 @@ async function api(req, res, url) {
   if (!need()) return;
   const C = clubOf(req), admin = isAdmin(req);
   const noAdmin = () => json(res, { error: 'Только для администратора' }, 403);
+
+  /* ---- оплата из кабинета клуба: заявка → клуб пишет в мессенджер → администратор отмечает «Оплачено» ---- */
+  if (p === '/api/billing' && m === 'GET') {
+    const c = clubById(C); if (!c) return json(res, { error: 'Клуб не найден' }, 404);
+    return json(res, { club: { id: c.id, name: c.name, login: c.login || '' }, forever: !!c.forever, today: gameDay(c.tz), price: PRICE, tables: tablesOf(C).map(t => ({ id: t.id, name: t.name })), days: daysOf(C), contacts: contacts(), orders: get('orders', []).filter(o => o.club === C).slice(0, 30) });
+  }
+  if (p === '/api/orders' && m === 'POST') {
+    const c = clubById(C); if (!c) return json(res, { error: 'Клуб не найден' }, 404);
+    if (c.forever) return json(res, { error: 'У клуба бессрочный доступ' }, 400);
+    const b = await readBody(req), today = gameDay(c.tz), last = new Date(Date.parse(today + 'T12:00:00Z') + 90 * 864e5).toISOString().slice(0, 10);
+    const items = cleanItems(C, b.items).filter(it => it.date >= today && it.date <= last);
+    if (!items.length) return json(res, { error: 'Выберите столы и дни' }, 400);
+    const list = get('orders', []);
+    if (list.filter(o => o.club === C && o.status === 'wait').length >= 10) return json(res, { error: 'Слишком много неоплаченных заявок — отмените лишние' }, 400);
+    const pr = priceOf(items), o = { id: uid(8), club: C, items, sum: pr.sum, calc: pr.sum, note: 'заявка из кабинета', src: 'club', created: Date.now(), status: 'wait', paidAt: null };
+    list.unshift(o); if (list.length > 5000) list.length = 5000; set('orders', list);
+    console.log('order from club', C, o.id, o.sum);
+    return json(res, o);
+  }
+  if ((mm = /^\/api\/orders\/([\w]+)$/.exec(p)) && m === 'DELETE') {
+    const list = get('orders', []), o = list.find(x => x.id === mm[1] && x.club === C);
+    if (!o) return json(res, { error: 'Заявка не найдена' }, 404);
+    if (o.status !== 'wait') return json(res, { error: 'Оплаченную заявку отменить нельзя' }, 400);
+    set('orders', list.filter(x => x !== o)); return json(res, { ok: true });
+  }
 
   /* ---- админка: клубы ---- */
   if (p.startsWith('/api/admin/')) {
@@ -576,7 +609,7 @@ async function api(req, res, url) {
     if (p === '/api/admin/settings' && m === 'GET') return json(res, get('settings', {}));
     if (p === '/api/admin/settings' && m === 'PUT') {
       const b = await readBody(req), st = get('settings', {});
-      for (const k of ['tg', 'wa', 'phone']) if (b[k] != null) st[k] = clean(b[k], 80);
+      for (const k of CONTACT_KEYS) if (b[k] != null) st[k] = clean(b[k], 120);
       if (b.regOpen != null) st.regOpen = !!b.regOpen;
       if (b.trialDays != null) st.trialDays = Math.max(0, Math.min(14, parseInt(b.trialDays) || 0));
       if (b.trialTier != null && TIERS.includes(b.trialTier)) st.trialTier = b.trialTier;

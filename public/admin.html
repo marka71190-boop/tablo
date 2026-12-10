@@ -29,6 +29,8 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
 .cn{font:600 22px Oswald;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px;align-items:center}
 .tag{font:500 12px 'Roboto Condensed';letter-spacing:1px;text-transform:uppercase;background:#2c2510;color:#f1d58a;border:1px solid #c9a14a;border-radius:6px;padding:2px 8px;white-space:nowrap}
 .meta a{color:#75F9B7}
+.cts.c3{grid-template-columns:repeat(3,1fr)}.cts.c3 .btn{grid-column:3}
+.tag.wait{background:#2c2510;color:#f1d58a;border-color:#c9a14a;cursor:pointer}
 .tag.reg{background:rgba(117,249,183,.12);color:#75F9B7;border-color:rgba(117,249,183,.5)}
 .meta{color:#8590aa;font-size:14px;margin:6px 0 12px;line-height:1.5}
 .meta b{color:#e9edf5;font-weight:600}
@@ -59,7 +61,7 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
 .o:first-child{border-top:0}.o .t{font-size:14px;line-height:1.5}.o .t b{font:600 18px Oswald}
 .st{font:600 12px 'Roboto Condensed';letter-spacing:1px;text-transform:uppercase;border-radius:6px;padding:2px 8px}
 .st.wait{background:#3a2a0b;color:#ffd166;border:1px solid #8a6a14}.st.paid{background:#0b3a1e;color:#8ff0b4;border:1px solid #11793f}
-@media(max-width:900px){.form{grid-template-columns:1fr 1fr}.form .btn{grid-column:span 2}.cts{grid-template-columns:1fr}}
+@media(max-width:900px){.form{grid-template-columns:1fr 1fr}.form .btn{grid-column:span 2}.cts{grid-template-columns:1fr}.cts.c3{grid-template-columns:1fr}.cts.c3 .btn{grid-column:auto}}
 </style>
 </head>
 <body>
@@ -111,12 +113,15 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
   </div>
 
   <div class="card" style="margin-top:12px">
-    <h3>Контакты для кнопки «Продлить»</h3>
-    <p class="muted" style="margin-bottom:10px">Показываются клубу, когда оплаченные дни закончились. Пустые поля не показываются.</p>
-    <form class="cts" id="cts">
+    <h3>Контакты для оплаты</h3>
+    <p class="muted" style="margin-bottom:10px">Кнопки, по которым клуб отправляет вам заявку на оплату (вкладка «Оплата» в кабинете и окно «Стол не оплачен» на пульте). Пустые поля не показываются. Если пусто всё — показываются телефон и почта ИП из подвала.</p>
+    <form class="cts c3" id="cts">
       <label>Telegram (ник или ссылка)<input class="in" name="tg" placeholder="@username"></label>
       <label>WhatsApp (номер)<input class="in" name="wa" placeholder="+7 900 000-00-00"></label>
+      <label>MAX (ссылка на чат)<input class="in" name="max" placeholder="https://max.ru/..."></label>
+      <label>VK (ник или ссылка)<input class="in" name="vk" placeholder="billiardbase"></label>
       <label>Телефон<input class="in" name="phone" placeholder="+7 900 000-00-00"></label>
+      <label>Эл. почта<input class="in" name="email" placeholder="mail@example.ru"></label>
       <button class="btn g">Сохранить</button>
     </form>
   </div>
@@ -147,7 +152,7 @@ let CLUBS=[];
 async function load(){
   CLUBS=await api('/api/admin/clubs');
   $('clubs').innerHTML=CLUBS.map(c=>`<div class="card" data-id="${c.id}">
-    <div class="cn"><span>${esc(c.name)}</span>${c.forever?'<span class="tag">ваш клуб · бессрочно</span>':''}</div>
+    <div class="cn"><span>${esc(c.name)}</span>${c.forever?'<span class="tag">ваш клуб · бессрочно</span>':''}${c.wait?`<button class="tag wait" data-days="${c.id}">💳 заявок: ${c.wait}</button>`:''}</div>
     <div class="meta">Логин: <b>${c.login?esc(c.login):'— (вход только через админку)'}</b><br>Часовой пояс: <b>${esc(tzName(c.tz))}</b> · столов: <b>${c.tables}</b>${c.self?`<br><span class="tag reg">зарегистрировался сам · ${new Date(c.created).toLocaleDateString('ru-RU')}</span> ${esc([c.city,c.person].filter(Boolean).join(', '))}${c.phone?` · <a href="tel:${esc(c.phone.replace(/[^\d+]/g,''))}">${esc(c.phone)}</a>`:''}`:''}</div>
     <div class="row">
       <button class="btn sm" data-as="${c.id}">Войти в клуб</button>
@@ -177,7 +182,7 @@ $('clubs').onclick=async e=>{
   if(b.dataset.days) openDays(b.dataset.days);
   if(b.dataset.del) confirmBtn(b,async()=>{ await api('/api/admin/clubs/'+b.dataset.del,{method:'DELETE'}); toast('Клуб удалён'); load(); },'Удалить клуб и все его данные?');
 };
-async function loadCts(){ const s=await api('/api/admin/settings'); const f=$('cts'); ['tg','wa','phone'].forEach(k=>f[k].value=s[k]||'');
+async function loadCts(){ const s=await api('/api/admin/settings'); const f=$('cts'); ['tg','wa','max','vk','phone','email'].forEach(k=>f[k].value=s[k]||'');
   const g=$('reg'); g.regOpen.checked=s.regOpen!==false; g.trialDays.value=s.trialDays||0; g.trialTier.value=s.trialTier||'pro'; }
 $('reg').onsubmit=async e=>{ e.preventDefault(); const g=e.target; await api('/api/admin/settings',{method:'PUT',body:{regOpen:g.regOpen.checked,trialDays:+g.trialDays.value||0,trialTier:g.trialTier.value}}); toast('Регистрация сохранена'); };
 $('cts').onsubmit=async e=>{ e.preventDefault(); await api('/api/admin/settings',{method:'PUT',body:Object.fromEntries(new FormData(e.target))}); toast('Контакты сохранены'); };
@@ -237,7 +242,7 @@ function orderText(o){
   return `${DC.club.name}\n${lines.join('\n')}\nК оплате: ${rub(o.sum)}`;
 }
 function renderOrders(){
-  $('dOrders').innerHTML=DC.orders.length?DC.orders.map(o=>`<div class="o" data-o="${o.id}"><div class="t"><b>${rub(o.sum)}</b> <span class="st ${o.status}">${o.status==='paid'?'оплачен':'ждёт оплаты'}</span> <span class="muted">${new Date(o.created).toLocaleDateString('ru-RU')}${o.sum!==o.calc?` · по расчёту ${rub(o.calc)}`:''}${o.note?' · '+esc(o.note):''}</span><br>${esc(orderText(o).split('\n').slice(1,-1).join(' · '))}</div>
+  $('dOrders').innerHTML=DC.orders.length?DC.orders.map(o=>`<div class="o" data-o="${o.id}"><div class="t"><b>${rub(o.sum)}</b> <span class="st ${o.status}">${o.status==='paid'?'оплачен':'ждёт оплаты'}</span> <span class="muted">${new Date(o.created).toLocaleDateString('ru-RU')}${o.sum!==o.calc?` · по расчёту ${rub(o.calc)}`:''}${o.src==='club'?' · <b style="color:#75F9B7">заявка клуба</b>':o.note?' · '+esc(o.note):''}</span><br>${esc(orderText(o).split('\n').slice(1,-1).join(' · '))}</div>
     <div class="row">${o.status==='wait'?`<button class="btn g sm" data-paid="${o.id}">Оплачено</button>`:''}<button class="btn s sm" data-txt="${o.id}">Текст для клиента</button><button class="btn d sm" data-cancel="${o.id}">Отменить</button></div></div>`).join(''):'<div class="muted">Заказов пока нет.</div>';
 }
 $('dOrders').onclick=async e=>{ const b=e.target.closest('button'); if(!b) return;
