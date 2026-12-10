@@ -250,6 +250,22 @@ button{font:inherit;cursor:pointer}
 .brk-sp{position:absolute;left:0;right:0;bottom:70px;display:flex;justify-content:center;gap:26px}
 .stage.tk .brk-sp{bottom:96px}
 .brk-sp .sptile{width:260px;height:130px;padding:16px}
+/* пульс игроков (Pulsoid, ULTRA): вкладки по бокам плашки счёта */
+.hrt{position:absolute;top:40px;height:62px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--panel);z-index:-1;
+  transition:transform .6s cubic-bezier(.16,1,.3,1),opacity .4s;opacity:0;font:600 34px Oswald;color:#fff;font-variant-numeric:tabular-nums}
+.hrt.a{right:100%;border-radius:12px 0 0 12px;border-left:3px solid #ff3b4e;transform:translateX(100%)}
+.hrt.b{left:100%;border-radius:0 12px 12px 0;border-right:3px solid #ff3b4e;transform:translateX(-100%);flex-direction:row-reverse}
+.on .hrt.has{transform:none;opacity:1}
+.hrt svg{width:30px;height:30px;fill:#ff3b4e;animation:beat var(--beat,1s) ease-in-out infinite;filter:drop-shadow(0 0 8px rgba(255,59,78,.55))}
+.hrt .v{display:flex;flex-direction:column;align-items:center;line-height:1;min-width:64px}
+.hrt small{white-space:nowrap;font:500 13px Oswald;letter-spacing:1px;color:#a9a294;text-transform:uppercase;margin-top:3px}
+@keyframes beat{0%,100%{transform:scale(1)}12%{transform:scale(1.25)}24%{transform:scale(.95)}36%{transform:scale(1.12)}}
+.hrrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}.hrrow select{background:#070b16;border:1px solid #26314f;color:#fff;border-radius:8px;padding:6px;min-width:180px}
+.hrb{font:600 18px Oswald;color:#ff6b78;min-width:70px}.hrb.off{color:#6b7280;font-weight:400;font-size:14px}
+#hrFlow[hidden]{display:none}
+#hrFlow{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#0b1224;border:1px solid #26314f;border-radius:12px;padding:12px;margin:8px 0}
+#hrQR{width:150px;height:150px;background:#fff;padding:8px;border-radius:8px}#hrQR svg{width:100%;height:100%;display:block}
+.hrl{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #1d2742}
 /* подпись «Графика — Billiard Base»: в перерыве постоянно, на счёте раз в минуту на 5 секунд */
 .brk-cr{position:absolute;z-index:31;top:34px;left:40px;display:flex;align-items:center;gap:16px;padding:12px 22px;background:rgba(0,23,136,.94);border-left:4px solid #75F9B7;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);
   font:500 26px Oswald;letter-spacing:1px;color:#e8ecff;opacity:0;transform:translateX(-40px);transition:opacity .6s ease,transform .7s cubic-bezier(.16,1,.3,1);pointer-events:none}
@@ -918,6 +934,23 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
     <div class="bar2"><button class="sm" id="spkTestBtn">🔊 Проверить звук</button><span class="hint" style="margin:0">сыграет здесь (если отмечено) и на странице звука</span></div>
   </details>
 
+  <details class="card2 set" id="hrSet">
+    <summary>Пульс игроков <small style="color:#c9a14a">ULTRA</small></summary>
+    <div class="hint" id="hrLock" hidden style="margin-top:6px">Пульс игроков в эфире — в тарифе ULTRA и ULTRA PLUS.</div>
+    <div id="hrBody">
+      <div class="hint" style="margin-top:6px">Игрок ставит приложение <b>Pulsoid</b> на телефон или часы (Apple Watch, Wear OS, Galaxy Watch и др.) и включает в нём трансляцию пульса. Один раз подключаете его аккаунт по QR — дальше пульс сам появляется в эфире у его имени, когда он выбран на этом столе.</div>
+      <div class="hint" id="hrNoCfg" hidden style="color:#facc15">Pulsoid ещё не подключён администратором Billiard Base.</div>
+      <div class="chks"><label class="chk"><input type="checkbox" data-cfg="pulse"> Показывать пульс в эфире — только с согласия игроков</label></div>
+      <div id="hrSides"></div>
+      <div id="hrFlow" hidden><div id="hrQR"></div><div style="flex:1;min-width:220px"><b id="hrFlowT">Игрок сканирует QR своим телефоном</b><div class="hint" style="margin:6px 0">Откроется Pulsoid: войти в свой аккаунт и нажать «Allow / Разрешить». Ссылка: <a id="hrFlowU" target="_blank" rel="noopener" style="color:#75F9B7;word-break:break-all"></a></div><div id="hrFlowS" class="hint" style="margin:0">Ждём разрешения…</div><button class="sm" id="hrFlowX" style="margin-top:8px">Отмена</button></div></div>
+      <div class="sub2">Подключённые игроки</div>
+      <div id="hrList" class="hint" style="margin:0">Пока никого</div>
+      <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">У игрока подписка Pulsoid BRO — вставить токен вручную</summary>
+        <div class="hrrow"><input id="hrTokName" placeholder="Имя игрока" style="background:#070b16;border:1px solid #26314f;color:#fff;border-radius:8px;padding:6px"><input id="hrTok" placeholder="токен с pulsoid.net/ui/keys" style="flex:1;min-width:220px;background:#070b16;border:1px solid #26314f;color:#fff;border-radius:8px;padding:6px"><button class="sm" id="hrTokGo">Подключить</button></div>
+      </details>
+    </div>
+  </details>
+
   <details class="card2 set">
     <summary>Вид табло</summary>
     <div class="sub2">Статистика: что показывать (✓), порядок (↑↓), название</div>
@@ -1008,6 +1041,7 @@ function save(){
 let PLAN=null;
 const tier=()=>PLAN?PLAN.tier:'ultra'; // пока сервер не ответил — ничего не ограничиваем
 const isPro=()=>{ const t=tier(); return t==='pro'||t==='ultra'||t==='uplus'; };
+const isUltra=()=>{ const t=tier(); return t==='ultra'||t==='uplus'; };
 const locked=()=>!!(PLAN&&!PLAN.tier);
 const PRO_SCR=['vs','winner','bracket','chart','poll','side'];
 const TIER_NAME={basic:'BASIC',pro:'PRO',ultra:'ULTRA',uplus:'ULTRA PLUS'};
@@ -1065,7 +1099,7 @@ function connect(){
   try{ ws=new WebSocket(proto+'://'+location.host+'/ws?table='+encodeURIComponent(TABLE)+'&role='+(isSnd()?'s':isComm()?'k':isOverlay()?(VIEW==='side'?'side':'o'):'t')); }catch(e){ return onFail(); }
   const t=setTimeout(()=>{ if(!wsOpen) try{ws.close()}catch(e){} },8000);
   ws.onopen=()=>{ clearTimeout(t); wsOpen=true; wsFails=0; setNet(true,'Онлайн'); };
-  ws.onmessage=e=>{ let m; try{m=JSON.parse(e.data)}catch(_){return} if(m.type==='ack') lastRev=Math.max(lastRev,m.rev); else if(m.type==='presence') showPresence(m.n); else if(m.type==='poll') setPoll(m); else if(m.type==='plan') setPlan(m.plan); else apply(m); };
+  ws.onmessage=e=>{ let m; try{m=JSON.parse(e.data)}catch(_){return} if(m.type==='ack') lastRev=Math.max(lastRev,m.rev); else if(m.type==='presence') showPresence(m.n); else if(m.type==='poll') setPoll(m); else if(m.type==='plan') setPlan(m.plan); else if(m.type==='hr') setHR(m.hr); else apply(m); };
   ws.onclose=()=>{ clearTimeout(t); const was=wsOpen; wsOpen=false; if(was) setNet(false,'Переподключение…'); onFail(); };
 }
 function onFail(){
@@ -1299,6 +1333,7 @@ function skeleton(){
      <div class="fhtab" data-k="fh"></div>
      <div class="sotab" data-k="so"></div>
      <div class="bbtag"><img data-bb alt=""></div>
+     <div class="hrt a" data-hr="0"></div><div class="hrt b" data-hr="1"></div>
      <div class="bug-in">
       <div class="bh shine"><span class="lg" data-k="lg"></span><span class="tt fitt" data-k="tt"></span><span class="fn fitt" data-k="fn"></span></div>
       <div class="g" data-k="g">
@@ -1713,6 +1748,59 @@ function applyTpl(id,table){ fetch('/api/templates/'+id+'/apply',{method:'POST',
 let bbN=0;
 function bbPlay(c){ bbN++; (c||document).querySelectorAll('img[data-bb]').forEach(i=>i.src='/brand/bb-logo-anim.svg?r='+bbN); } // заново проиграть анимацию логотипа
 setInterval(()=>{ document.querySelectorAll('.stage.bb').forEach(st=>bbPlay(st)); },60000);
+/* ---- пульс игроков (Pulsoid) ---- */
+let HR=[null,null], HR_AT=[0,0], HRL=[], HR_CFG=true, HR_FLOW=null;
+const HEART='<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.9 4.5 6.7 4.2c2.1-.2 3.9.9 5.3 2.7 1.4-1.8 3.2-2.9 5.3-2.7 3.8.3 5.8 4.4 4.3 7.7C19.5 16.4 12 21 12 21z"/></svg>';
+function setHR(a){ (a||[]).slice(0,2).forEach((h,i)=>{ if(h){ HR[i]=h; HR_AT[i]=Date.now(); } }); hrTick(); if(!isOverlay()) hrLive(); }
+const hrNow=i=>S&&S.cfg&&S.cfg.pulse&&isUltra()&&!locked()&&HR[i]&&Date.now()-HR_AT[i]<8000?HR[i]:null;
+function hrTick(){ document.querySelectorAll('.hrt[data-hr]').forEach(el=>{
+  const h=hrNow(+el.dataset.hr), k=h?`${h.bpm}|${h.max}`:'';
+  if(el._k!==k){ el._k=k; if(h){ el.innerHTML=`${HEART}<div class="v">${h.bpm}<small>макс ${h.max}</small></div>`; el.style.setProperty('--beat',(60/Math.max(40,h.bpm)).toFixed(2)+'s'); } }
+  el.classList.toggle('has',!!h);
+}); }
+function loadHR(){ if(isOverlay()) return; fetch('/api/pulse',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{ if(!j) return; HRL=j.links||[]; HR_CFG=!!j.configured; hrRender(); }).catch(()=>{}); }
+function hrRender(){
+  if(isOverlay()||!$('hrSet')) return;
+  $('hrLock').hidden=isUltra(); $('hrBody').hidden=!isUltra(); $('hrNoCfg').hidden=HR_CFG;
+  if(!S) return;
+  const opt=cur=>`<option value="">— без пульса —</option>`+HRL.map(l=>`<option value="${esc(l.id)}" ${l.id===cur?'selected':''}>${esc(l.name)}${l.bad?' (доступ отозван)':''}</option>`).join('');
+  const box=$('hrSides'), html=S.players.slice(0,2).map((p,i)=>`<div class="hrrow"><b style="min-width:150px">${esc(teamName(p)||('Игрок '+(i+1)))}</b><select data-hrsel="${i}">${opt(p.pulse||'')}</select><span class="hrb" data-hrb="${i}"></span><button class="sm" data-hradd="${i}" ${HR_CFG?'':'disabled'}>+ Подключить через QR</button></div>`).join('');
+  if(box._h!==html&&document.activeElement?.dataset?.hrsel==null){ box._h=html; box.innerHTML=html; }
+  const lst=$('hrList'), lh=HRL.length?HRL.map(l=>`<div class="hrl"><b style="flex:1">${esc(l.name)}</b><span class="hrb ${l.bpm?'':'off'}">${l.bad?'доступ отозван — подключите заново':(l.bpm?'❤ '+l.bpm:'нет сигнала')}</span><button class="sm" data-hrdel="${esc(l.id)}">Удалить</button></div>`).join(''):'Пока никого';
+  if(lst._h!==lh){ lst._h=lh; lst.innerHTML=lh; }
+  hrLive();
+}
+function hrLive(){ document.querySelectorAll('[data-hrb]').forEach(el=>{ const i=+el.dataset.hrb, h=HR[i]&&Date.now()-HR_AT[i]<8000?HR[i]:null, p=S&&S.players[i];
+  el.className='hrb'+(h?'':' off'); el.textContent=!p||!p.pulse?'':(h?`❤ ${h.bpm} · ср ${h.avg} · макс ${h.max}`:(S.cfg.pulse?'нет сигнала':'пульс выключен')); }); }
+async function hrStart(i){
+  const p=S.players[i]; if(!p) return;
+  const r=await fetch('/api/pulse/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:teamName(p)||('Игрок '+(i+1)),playerId:p.playerId||null})});
+  const j=await r.json().catch(()=>({})); if(!r.ok) return toast(j.error||'Не удалось связаться с Pulsoid',true);
+  HR_FLOW={id:j.id,i}; $('hrFlow').hidden=false; $('hrFlowT').textContent=`${teamName(p)||('Игрок '+(i+1))}: сканирует QR своим телефоном`;
+  $('hrFlowU').href=j.url; $('hrFlowU').textContent=j.url; $('hrFlowS').textContent='Ждём разрешения…';
+  try{ const q=qrcode(0,'M'); q.addData(j.url); q.make(); $('hrQR').innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true}); }catch(_){ $('hrQR').textContent=''; }
+  const flow=HR_FLOW;
+  const poll=async()=>{ if(HR_FLOW!==flow) return;
+    const st=await fetch('/api/pulse/flow/'+flow.id,{cache:'no-store'}).then(r=>r.json()).catch(()=>({status:'wait'}));
+    if(st.status==='wait') return setTimeout(poll,2000);
+    HR_FLOW=null;
+    if(st.status==='ok'&&st.link){ $('hrFlow').hidden=true; const P=S.players[flow.i]; if(P){ P.pulse=st.link.id; save(); } toast('Пульс подключён: '+st.link.name); loadHR(); return; }
+    $('hrFlowS').textContent=st.status==='denied'?'Игрок не разрешил доступ.':st.status==='expired'?'Время вышло — нажмите «Подключить» ещё раз.':'Не получилось — попробуйте ещё раз.';
+  };
+  setTimeout(poll,2000);
+}
+setTimeout(()=>{ if(isOverlay()||!$('hrSet')) return; // после загрузки всего скрипта
+  $('hrSet').addEventListener('change',e=>{ const t=e.target; if(t.dataset.hrsel==null) return; snap(); S.players[+t.dataset.hrsel].pulse=t.value||null; save(); hrLive(); });
+  $('hrSet').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.hradd!=null) hrStart(+b.dataset.hradd);
+    if(b.dataset.hrdel) fetch('/api/pulse/'+b.dataset.hrdel,{method:'DELETE'}).then(()=>{ S.players.forEach(p=>{ if(p.pulse===b.dataset.hrdel) p.pulse=null; }); save(); loadHR(); });
+  });
+  $('hrFlowX').onclick=()=>{ HR_FLOW=null; $('hrFlow').hidden=true; };
+  $('hrTokGo').onclick=async()=>{ const r=await fetch('/api/pulse/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('hrTokName').value,token:$('hrTok').value})}); const j=await r.json().catch(()=>({}));
+    if(!r.ok) return toast(j.error||'Ошибка',true); $('hrTok').value=''; toast('Подключено: '+j.name); loadHR(); };
+  $('hrSet').addEventListener('toggle',()=>{ if($('hrSet').open) loadHR(); });
+  setInterval(()=>{ if($('hrSet').open) loadHR(); else hrLive(); },5000);
+},0);
 /* подпись «Графика трансляции сделана с помощью Billiard Base»: в перерыве — постоянно, на счёте — каждые 60 с на 5 с */
 const CR_EVERY=60000, CR_SHOW=5000;
 function crTick(){ document.querySelectorAll('.stage').forEach(st=>{
@@ -1720,7 +1808,7 @@ function crTick(){ document.querySelectorAll('.stage').forEach(st=>{
   const scr=st.dataset.scr, on=!!st._cr&&(scr==='break'||(scr==='bug'&&Date.now()%CR_EVERY<CR_SHOW));
   cr.classList.toggle('on',on);
 }); }
-setInterval(crTick,250);
+setInterval(()=>{ crTick(); hrTick(); },250);
 function updateStage(c,first){
   if(!c.querySelector('.stage')){ c.innerHTML=skeleton(); c._prev={}; first=true; }
   const st=c.querySelector('.stage'); fit(c);
@@ -1955,7 +2043,7 @@ function renderPlan(){
 function renderAll(external){ return withPlan(()=>renderAll0(external)); }
 function renderAll0(external){
   document.body.classList.toggle('simple',!!(S.cfg&&S.cfg.simple));
-  document.body.classList.toggle('basic',!isPro()); renderPlan(); { const cr=document.querySelector('[data-cfg="credit"]'); if(cr&&S){ cr.disabled=!isPro(); cr.checked=!isPro()||S.cfg.credit!==false; } }
+  document.body.classList.toggle('basic',!isPro()); renderPlan(); if(!isOverlay()) hrRender(); { const cr=document.querySelector('[data-cfg="credit"]'); if(cr&&S){ cr.disabled=!isPro(); cr.checked=!isPro()||S.cfg.credit!==false; } }
   if(isSnd()){ renderSnd(); return; }
   if(isComm()){ renderComm(); return; }
   if(isOverlay()){ updateStage($('ovWrap')); return; }
@@ -1989,6 +2077,7 @@ function setupLinks(){
 let PLAYERS=[];
 function loadPlayers(){
   fetch('/api/players').then(r=>r.ok?r.json():[]).then(list=>{ PLAYERS=list||[]; fillPickers(); }).catch(()=>{});
+  if(isUltra()) loadHR();
 }
 function fillPickers(){
   ['pickA','pickB','pickA2','pickB2'].forEach((id,k)=>{ const i=k%2, f=k>1?'playerId2':'playerId';
@@ -2173,7 +2262,8 @@ bind('fCtA',v=>S.players[0].country=v,'change'); bind('fCtB',v=>S.players[1].cou
   const pl=PLAYERS.find(p=>p.id===e.target.value); if(!pl) return;
   snap(); const p=S.players[i]; p.name=pl.name; p.playerId=pl.id;
   p.photo=pl.photoId?'/photos/'+pl.photoId+'.jpg':''; p.body=pl.bodyId?'/photos/'+pl.bodyId+'.jpg':'';
-  p.country=pl.country||'ru'; p.info={}; INFO.forEach(([k])=>{ if(pl[k]) p.info[k]=pl[k] }); save();
+  p.country=pl.country||'ru'; p.info={}; INFO.forEach(([k])=>{ if(pl[k]) p.info[k]=pl[k] });
+  { const l=HRL.find(x=>x.playerId===pl.id&&!x.bad); p.pulse=l?l.id:null; } save(); hrRender();
 }));
 /* картинки храним в высоком разрешении для 4K: с прозрачностью — WebP (меньше PNG), остальное — JPEG */
 function encodeImg(c,alpha){

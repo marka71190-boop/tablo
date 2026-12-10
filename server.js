@@ -9,6 +9,7 @@
  *   DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME, DB_SSLMODE — то же самое отдельными переменными
  *   DATABASE_CA     содержимое root.crt (необязательно, для проверки сертификата базы)
  *   DATA_DIR        папка для файлового хранения, если базы нет (по умолчанию ./data)
+ *   PULSOID_CLIENT_ID  client_id приложения Pulsoid (пульс игроков, тариф ULTRA); можно задать и в админке
  */
 const http = require('http');
 const fs = require('fs');
@@ -314,7 +315,122 @@ function putState(id, state, el, from) {
   set('state:' + id, L);
   const msg = JSON.stringify(snapshot(id));
   for (const c of clients) if (c.table === id && c !== from && c.readyState === 1) c.send(msg);
+  pulseSoon();
   return L.rev;
+}
+
+/* ===================== пульс игроков (Pulsoid, тариф ULTRA) ===================== */
+// Игрок один раз привязывает свой аккаунт Pulsoid (QR с пульта → «Разрешить»), токен хранится на сервере.
+// Пока на столе ULTRA, включена галочка «Пульс» и открыто хоть одно табло — сервер держит WebSocket к Pulsoid
+// и раз в секунду рассылает пульс экранам этого стола. Токены клиентам не отдаются.
+const { WebSocket: WSClient } = require('ws');
+const PULSOID_AUTH = (process.env.PULSOID_AUTH || 'https://pulsoid.net').replace(/\/$/, '');
+const PULSOID_API = (process.env.PULSOID_API || 'https://dev.pulsoid.net').replace(/\/$/, '');
+const PULSOID_WS = (process.env.PULSOID_WS || PULSOID_API.replace(/^http/, 'ws')).replace(/\/$/, '');
+const ULTRA_TIERS = ['ultra', 'uplus'];
+const pulseClient = () => (process.env.PULSOID_CLIENT_ID || get('settings', {}).pulsoidClient || '').trim();
+const pulseLinks = (club) => get(K(club, 'pulse'), []);
+const clubUltra = (club) => { const c = clubById(club); return !!c && (c.forever || tablesOf(club).some(t => ULTRA_TIERS.includes(tierOf(t.id)))); };
+const hrConn = new Map(); // 'клуб:привязка' -> {ws, bpm, at, fails, timer, token}
+const hrStat = new Map(); // стол -> [{name, sum, n, max}, ...] — средний и максимальный пульс за встречу
+function pulseNeed() { // какие привязки нужны прямо сейчас: стол ULTRA, галочка «Пульс», открыт хотя бы один экран
+  const need = new Map(), open = new Set(); for (const c of clients) if (c.readyState === 1) open.add(c.table);
+  for (const id of open) {
+    const L = live.get(id), st = L && L.state; if (!st || !(st.cfg && st.cfg.pulse) || !ULTRA_TIERS.includes(tierOf(id))) continue;
+    const club = tableClub.get(id);
+    for (const pl of (st.players || []).slice(0, 2)) if (pl && pl.pulse) { const key = club + ':' + pl.pulse; if (!need.has(key)) need.set(key, []); need.get(key).push(id); }
+  }
+  return need;
+}
+function hrOpen(key) {
+  const [club, lid] = key.split(':'), link = pulseLinks(club).find(l => l.id === lid);
+  if (!link || link.bad) return;
+  const c = hrConn.get(key) || { bpm: null, at: 0, fails: 0 }; hrConn.set(key, c);
+  if (c.ws || c.timer) return;
+  const ws = new WSClient(PULSOID_WS + '/api/v1/data/real_time?access_token=' + encodeURIComponent(link.token)); c.ws = ws;
+  ws.on('message', raw => {
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const bpm = m && m.data ? +m.data.heart_rate : +m; if (!(bpm > 20 && bpm < 250)) return;
+    c.bpm = Math.round(bpm); c.at = Date.now(); c.fails = 0;
+    for (const id of pulseNeed().get(key) || []) pushHR(id);
+  });
+  ws.on('unexpected-response', (req, res) => { // 401/403 — игрок отозвал доступ или токен устарел
+    if (res.statusCode === 401 || res.statusCode === 403) { const list = pulseLinks(club), l = list.find(x => x.id === lid); if (l) { l.bad = true; set(K(club, 'pulse'), list); } }
+  });
+  ws.on('error', () => {});
+  ws.on('close', () => {
+    c.ws = null; if (!pulseNeed().has(key)) return;
+    c.fails++; c.timer = setTimeout(() => { c.timer = null; pulseSync(); }, Math.min(30000, 1000 * 2 ** Math.min(c.fails, 5)));
+  });
+}
+function pulseSync() {
+  const need = pulseNeed();
+  for (const key of need.keys()) hrOpen(key);
+  for (const [key, c] of hrConn) if (!need.has(key)) { if (c.timer) clearTimeout(c.timer); if (c.ws) try { c.ws.close(); } catch (e) {} hrConn.delete(key); }
+}
+let pulseT = null;
+function pulseSoon() { if (!pulseT) pulseT = setTimeout(() => { pulseT = null; pulseSync(); }, 300); }
+setInterval(pulseSync, 10000);
+function hrOf(id) { // пульс игроков стола для экранов: [{bpm, avg, max} | null, ...]
+  const L = live.get(id), st = L && L.state; if (!st || !(st.cfg && st.cfg.pulse) || !ULTRA_TIERS.includes(tierOf(id))) return [null, null];
+  const club = tableClub.get(id), ps = (st.players || []).slice(0, 2), stat = hrStat.get(id) || [];
+  const fr = ps.reduce((a, p) => a + (+(p && p.frames) || 0), 0);
+  return [0, 1].map(i => {
+    const pl = ps[i], c = pl && pl.pulse && hrConn.get(club + ':' + pl.pulse);
+    if (!c || !c.bpm || Date.now() - c.at > 8000) return null;
+    let s = stat[i]; if (!s || s.name !== pl.name || (fr === 0 && s.fr > 0)) s = stat[i] = { name: pl.name, sum: 0, n: 0, max: 0, last: 0, fr };
+    if (c.at !== s.last) { s.last = c.at; s.sum += c.bpm; s.n++; s.max = Math.max(s.max, c.bpm); } s.fr = fr;
+    hrStat.set(id, stat);
+    return { bpm: c.bpm, avg: Math.round(s.sum / s.n), max: s.max };
+  });
+}
+function pushHR(id) {
+  const msg = JSON.stringify({ type: 'hr', hr: hrOf(id) });
+  for (const c of clients) if (c.table === id && c.readyState === 1) c.send(msg);
+}
+// привязка аккаунта игрока: OAuth 2 Device Authorization Flow (QR → игрок жмёт «Разрешить» в Pulsoid)
+const pulseFlows = new Map(); // id -> {club, name, playerId, status, link, ...}
+async function pulseForm(url, data) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(data).toString() });
+  let j = {}; try { j = await r.json(); } catch (e) {} return { ok: r.ok, status: r.status, j };
+}
+async function pulseValidate(token) {
+  const r = await fetch(PULSOID_API + '/api/v1/token/validate', { headers: { Authorization: 'Bearer ' + token } });
+  if (!r.ok) return null; const j = await r.json().catch(() => null);
+  return j && (j.scopes || []).includes('data:heart_rate:read') ? j : null;
+}
+function pulseSave(club, name, playerId, token, profile) {
+  const list = pulseLinks(club); let l = profile && list.find(x => x.profile === profile);
+  if (!l) { l = { id: uid(6), at: Date.now() }; list.push(l); }
+  Object.assign(l, { name: clean(name, 60) || l.name || 'Игрок', playerId: playerId || l.playerId || null, token, profile: profile || l.profile || null, bad: false, at: Date.now() });
+  set(K(club, 'pulse'), list); return l;
+}
+const pubLink = (club, l) => { const c = hrConn.get(club + ':' + l.id); return { id: l.id, name: l.name, playerId: l.playerId, at: l.at, bad: !!l.bad, bpm: c && c.bpm && Date.now() - c.at < 8000 ? c.bpm : null }; };
+async function pulseStart(club, name, playerId) {
+  const r = await pulseForm(PULSOID_AUTH + '/oauth2/device_authorization', { client_id: pulseClient(), scope: 'data:heart_rate:read' });
+  if (!r.ok || !r.j.device_code) throw new Error('Pulsoid не ответил (' + r.status + ')');
+  const f = { id: uid(10), club, name, playerId, status: 'wait', url: r.j.verification_uri_complete || r.j.verification_uri, until: Date.now() + (r.j.expires_in || 600) * 1000 };
+  pulseFlows.set(f.id, f);
+  const every = Math.max(2, +r.j.interval || 3) * 1000;
+  const poll = async () => {
+    if (f.status !== 'wait') return;
+    if (Date.now() > f.until) { f.status = 'expired'; return; }
+    try {
+      const t = await pulseForm(PULSOID_AUTH + '/oauth2/token', { grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: r.j.device_code, client_id: pulseClient() });
+      if (t.ok && t.j.access_token) {
+        const v = await pulseValidate(t.j.access_token);
+        const l = pulseSave(club, name, playerId, t.j.access_token, v && v.profile_id);
+        f.status = 'ok'; f.link = pubLink(club, l); pulseSoon(); return;
+      }
+      const e = t.j.error;
+      if (e === 'invalid_grant') { f.status = /grant/.test(t.j.error_description || '') && !/already/.test(t.j.error_description || '') ? 'denied' : 'error'; return; }
+      if (e === 'expired_token') { f.status = 'expired'; return; }
+    } catch (e) {}
+    setTimeout(poll, every);
+  };
+  setTimeout(poll, every);
+  setTimeout(() => pulseFlows.delete(f.id), 20 * 60 * 1000);
+  return f;
 }
 
 /* ===================== matches ===================== */
@@ -654,6 +770,7 @@ async function api(req, res, url) {
       if (b.regOpen != null) st.regOpen = !!b.regOpen;
       if (b.trialDays != null) st.trialDays = Math.max(0, Math.min(14, parseInt(b.trialDays) || 0));
       if (b.trialTier != null && TIERS.includes(b.trialTier)) st.trialTier = b.trialTier;
+      if (b.pulsoidClient != null) st.pulsoidClient = clean(b.pulsoidClient, 80);
       set('settings', st); return json(res, st);
     }
     return json(res, { error: 'not found' }, 404);
@@ -708,6 +825,34 @@ async function api(req, res, url) {
     if (i < 0) return json(res, { error: 'Стол не найден' }, 404);
     if (m === 'PATCH') { const b = await readBody(req); list[i].name = clean(b.name) || list[i].name; setTables(C, list); return json(res, list[i]); }
     if (m === 'DELETE') { if (!admin) return json(res, { error: 'Столы удаляет администратор' }, 403); list.splice(i, 1); setTables(C, list); del('state:' + mm[1]); live.delete(mm[1]); return json(res, { ok: true }); }
+  }
+
+  // пульс (Pulsoid) — только ULTRA / ULTRA PLUS
+  if (p === '/api/pulse' && m === 'GET') return json(res, { configured: !!pulseClient(), ultra: clubUltra(C), links: pulseLinks(C).map(l => pubLink(C, l)) });
+  if (p.startsWith('/api/pulse') && !clubUltra(C)) return json(res, { error: 'Пульс игроков доступен в тарифе ULTRA и ULTRA PLUS' }, 403);
+  if (p === '/api/pulse/start' && m === 'POST') {
+    if (!pulseClient()) return json(res, { error: 'Pulsoid ещё не подключён администратором' }, 400);
+    const b = await readBody(req), key = 'pulse:' + C;
+    if (limited(key, 20)) return json(res, { error: 'Слишком много попыток, подождите несколько минут' }, 429);
+    tries.get(key).push(Date.now());
+    try { const f = await pulseStart(C, clean(b.name, 60), b.playerId ? String(b.playerId).slice(0, 20) : null); return json(res, { id: f.id, url: f.url, until: f.until }); }
+    catch (e) { return json(res, { error: e.message }, 502); }
+  }
+  if ((mm = /^\/api\/pulse\/flow\/(\w+)$/.exec(p)) && m === 'GET') {
+    const f = pulseFlows.get(mm[1]); if (!f || f.club !== C) return json(res, { status: 'expired' });
+    return json(res, { status: f.status, link: f.link || null });
+  }
+  if (p === '/api/pulse/token' && m === 'POST') { // токен из pulsoid.net/ui/keys (тариф BRO у Pulsoid)
+    const b = await readBody(req), token = String(b.token || '').trim();
+    if (!/^[\w-]{16,80}$/.test(token)) return json(res, { error: 'Неверный токен' }, 400);
+    const v = await pulseValidate(token).catch(() => null); if (!v) return json(res, { error: 'Pulsoid не принял токен: проверьте, что он скопирован целиком' }, 400);
+    const l = pulseSave(C, clean(b.name, 60), b.playerId ? String(b.playerId).slice(0, 20) : null, token, v.profile_id); pulseSoon();
+    return json(res, pubLink(C, l));
+  }
+  if ((mm = /^\/api\/pulse\/([\w-]+)$/.exec(p))) {
+    const list = pulseLinks(C), l = list.find(x => x.id === mm[1]); if (!l) return json(res, { error: 'Не найдено' }, 404);
+    if (m === 'PATCH') { const b = await readBody(req); if (b.name != null) l.name = clean(b.name, 60) || l.name; if (b.playerId !== undefined) l.playerId = b.playerId ? String(b.playerId).slice(0, 20) : null; set(K(C, 'pulse'), list); return json(res, pubLink(C, l)); }
+    if (m === 'DELETE') { set(K(C, 'pulse'), list.filter(x => x !== l)); pulseSoon(); return json(res, { ok: true }); }
   }
 
   // players
@@ -860,7 +1005,8 @@ server.on('upgrade', (req, socket, head) => {
     ws.role = ['o', 'side', 'k', 't', 'v', 's'].includes(url.searchParams.get('role')) ? url.searchParams.get('role') : 'o';
     clients.add(ws);
     ws.send(JSON.stringify(snapshot(id)));
-    presence(id);
+    { const hr = hrOf(id); if (hr.some(Boolean)) ws.send(JSON.stringify({ type: 'hr', hr })); }
+    presence(id); pulseSoon();
     ws.on('pong', () => ws.alive = true);
     ws.on('message', raw => {
       let m; try { m = JSON.parse(raw); } catch (e) { return; }
@@ -871,7 +1017,7 @@ server.on('upgrade', (req, socket, head) => {
         ws.send(JSON.stringify({ type: 'ack', rev }));
       }
     });
-    ws.on('close', () => { clients.delete(ws); presence(id); });
+    ws.on('close', () => { clients.delete(ws); presence(id); pulseSoon(); });
     ws.on('error', () => { clients.delete(ws); presence(id); });
   });
 });
