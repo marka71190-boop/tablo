@@ -137,6 +137,15 @@ h3{font:600 17px Oswald;text-transform:uppercase;letter-spacing:1px;margin-botto
       <button class="btn g">Сохранить</button>
     </form>
   </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3>Пульс игроков (Pulsoid)</h3>
+    <p class="muted" style="margin-bottom:10px">Для тарифов ULTRA и ULTRA PLUS. Создайте приложение на <a href="https://pulsoid.net/ui/api-clients" target="_blank" rel="noopener" style="color:#75F9B7">pulsoid.net/ui/api-clients</a> и вставьте сюда его Client ID. Client Secret не нужен. Пока поле пустое, клубы видят «Pulsoid ещё не подключён».</p>
+    <form class="cts" id="pls">
+      <label>Client ID<input class="in" name="pulsoidClient" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off"></label>
+      <button class="btn g">Сохранить</button>
+    </form>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 <script>
@@ -195,8 +204,10 @@ $('clubs').onclick=async e=>{
   if(b.dataset.del) confirmBtn(b,async()=>{ await api('/api/admin/clubs/'+b.dataset.del,{method:'DELETE'}); toast('Клуб удалён'); load(); },'Удалить клуб и все его данные?');
 };
 async function loadCts(){ const s=await api('/api/admin/settings'); const f=$('cts'); ['tg','wa','max','vk','phone','email'].forEach(k=>f[k].value=s[k]||'');
+  $('pls').pulsoidClient.value=s.pulsoidClient||'';
   const g=$('reg'); g.regOpen.checked=s.regOpen!==false; g.trialDays.value=s.trialDays||0; g.trialTier.value=s.trialTier||'pro'; }
 $('reg').onsubmit=async e=>{ e.preventDefault(); const g=e.target; await api('/api/admin/settings',{method:'PUT',body:{regOpen:g.regOpen.checked,trialDays:+g.trialDays.value||0,trialTier:g.trialTier.value}}); toast('Регистрация сохранена'); };
+$('pls').onsubmit=async e=>{ e.preventDefault(); await api('/api/admin/settings',{method:'PUT',body:{pulsoidClient:e.target.pulsoidClient.value.trim()}}); toast('Pulsoid сохранён'); };
 $('cts').onsubmit=async e=>{ e.preventDefault(); await api('/api/admin/settings',{method:'PUT',body:Object.fromEntries(new FormData(e.target))}); toast('Контакты сохранены'); };
 $('toMain').onclick=async e=>{ e.preventDefault(); await api('/api/admin/as',{method:'POST',body:{club:'main'}}); location.href='/'; };
 $('logout').onclick=async()=>{ await fetch('/api/logout'); location.href='/login'; };
