@@ -66,7 +66,7 @@ let my='Europe/Moscow'; try{ my=Intl.DateTimeFormat().resolvedOptions().timeZone
 if(!TZ.some(x=>x[0]===my)) my='Europe/Moscow'; // незнакомый пояс — по умолчанию Москва
 $('tz').innerHTML=TZ.map(([k,n])=>`<option value="${k}" ${k===my?'selected':''}>${n}</option>`).join('');
 $('tables').innerHTML=Array.from({length:10},(_,i)=>`<option ${i===0?'selected':''}>${i+1}</option>`).join('');
-const TN={basic:'BASIC',pro:'PRO',ultra:'ULTRA'};
+const TN={basic:'BASIC',pro:'PRO',ultra:'ULTRA',uplus:'ULTRA PLUS'};
 const days=n=>n+' '+(n%10===1&&n%100!==11?'день':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'дня':'дней');
 fetch('/api/register').then(r=>r.json()).then(j=>{
   if(!j.open){ $('form').style.display='none'; $('trial').textContent='Регистрация сейчас закрыта. Чтобы подключить клуб — свяжитесь с нами.'; return; }
