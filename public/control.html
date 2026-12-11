@@ -305,6 +305,11 @@ button{font:inherit;cursor:pointer}
 .brk-cr.on{opacity:1;transform:none}
 .stage.bb:has(.brk-cr.on) .bbcorner{opacity:0}
 .brk-cr img{height:50px;width:auto;display:block}
+/* в перерыве подпись стоит под счётом */
+.brk-cr2{display:none;align-items:center;gap:14px;margin-top:26px;padding:10px 20px;background:rgba(0,23,136,.94);border-left:4px solid #75F9B7;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);font:500 24px Oswald;letter-spacing:1px;color:#e8ecff}
+.brk-cr2 img{height:44px;width:auto;display:block}
+.stage.cron .brk-cr2{display:flex}
+.stage.bb.cron .bbcorner{opacity:0}
 
 /* ---------- победитель ---------- */
 .win{position:absolute;inset:0;background:radial-gradient(ellipse at 28% 55%,rgba(201,161,74,.38),rgba(20,18,12,.94) 55%,rgba(8,8,6,.98));opacity:0;transition:opacity .9s ease}
@@ -1595,7 +1600,8 @@ function breakHTML(){
     <div class="brk-t rv fitt" style="--d:.3s">${esc(C.pTitle||'Перерыв')}</div>
     <div class="brk-s rv" style="--d:.45s" data-pst></div>
     <div class="brk-n rv" style="--d:.55s" data-pc></div>
-    ${C.pScore?`<div class="brk-sc rv" style="--d:.75s">${nm(A)}<div class="f">${A.frames}</div><div class="f">${B.frames}</div>${nm(B,1)}</div>`:''}`;
+    ${C.pScore?`<div class="brk-sc rv" style="--d:.75s">${nm(A)}<div class="f">${A.frames}</div><div class="f">${B.frames}</div>${nm(B,1)}</div>`:''}
+    <div class="brk-cr2 rv" style="--d:.9s"><span>Графика трансляции сделана с помощью</span><img src="/brand/bb-logo.svg" alt="Billiard Base"></div>`;
 }
 function breakBg(){
   const C=S.cfg; if(!C.pBg) return '';
@@ -1899,8 +1905,9 @@ setTimeout(()=>{ if(isOverlay()||!$('hrSet')) return; // после загруз
 const CR_EVERY=60000, CR_SHOW=5000;
 function crTick(){ document.querySelectorAll('.stage').forEach(st=>{
   const cr=st.querySelector('.brk-cr'); if(!cr) return;
-  const scr=st.dataset.scr, on=!!st._cr&&(scr==='break'||(scr==='bug'&&Date.now()%CR_EVERY<CR_SHOW));
-  cr.classList.toggle('on',on);
+  const scr=st.dataset.scr;
+  st.classList.toggle('cron',!!st._cr&&scr==='break'); // в перерыве — под счётом
+  cr.classList.toggle('on',!!st._cr&&scr==='bug'&&Date.now()%CR_EVERY<CR_SHOW);
 }); }
 setInterval(()=>{ crTick(); hrTick(); },250);
 function updateStage(c,first){
