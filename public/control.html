@@ -252,6 +252,19 @@ button{font:inherit;cursor:pointer}
 .brk-sp .sptile{width:260px;height:130px;padding:16px}
 #pauseBtn.go,#cPause.go{background:#16a34a!important;color:#fff!important;border-color:#16a34a!important;animation:pulse 1.2s infinite}
 #cClock,#cClk{cursor:pointer}
+/* камбэк: плашка над счётом и отметка в истории партий */
+.cbk{position:absolute;left:50%;bottom:272px;transform:translate(-50%,30px) scale(.9);opacity:0;transition:transform .7s cubic-bezier(.16,1,.3,1),opacity .5s;display:flex;align-items:center;gap:18px;
+  padding:14px 34px;border-radius:14px;background:linear-gradient(90deg,#7a1f0c,#d9480f 35%,#f59f00 65%,#7a1f0c);background-size:200% 100%;animation:cbflow 3s linear infinite;
+  box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 3px rgba(255,212,59,.6);color:#fff;white-space:nowrap;pointer-events:none;z-index:6}
+.cbk.on{opacity:1;transform:translate(-50%,0) scale(1)}
+.stage.tk .cbk{bottom:338px}
+.cbk .f{font-size:46px;filter:drop-shadow(0 0 10px rgba(255,200,0,.8))}
+.cbk b{font:700 50px/1 Oswald;letter-spacing:8px;text-transform:uppercase;text-shadow:0 3px 12px rgba(0,0,0,.45)}
+.cbk span{font:500 28px/1.15 Oswald;letter-spacing:1px;text-transform:uppercase}
+.cbk span i{font-style:normal;font-weight:700;color:#fff3bf}
+@keyframes cbflow{0%{background-position:0 0}100%{background-position:200% 0}}
+.fh.cb{background:linear-gradient(180deg,rgba(245,159,0,.35),rgba(217,72,15,.25));border-radius:6px}
+.fh.cb small{color:#ffd43b}
 /* пульс игроков (Pulsoid, ULTRA): вкладки по бокам плашки счёта */
 .hrt{position:absolute;top:40px;height:62px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--panel);z-index:-1;
   transition:transform .6s cubic-bezier(.16,1,.3,1),opacity .4s;opacity:0;font:600 34px Oswald;color:#fff;font-variant-numeric:tabular-nums}
@@ -985,11 +998,11 @@ const isSnd=()=>SEG[1]==='s'; // страница звука для колонк
 const QS=new URLSearchParams(location.search);
 const VIEW=isOverlay()?(QS.get('v')||''):'';                               // ?v=side — мини-счёт для бокового ракурса
 const VIEW_POS=['tl','tr','bl','br'].includes(QS.get('pos'))?QS.get('pos'):''; // угол: tl, tr, bl, br
-const CNT=['foreign','own','luck','attacks','safeties','safFail','fouls','time','shots','breaks','breaksOk','fpts'];
+const CNT=['foreign','own','luck','attacks','safeties','safFail','fouls','time','shots','breaks','breaksOk','fpts','tt']; // tt — время у стола, мс
 const blankP=n=>({name:n,photo:'',body:'',country:'ru',info:{},playerId:null,name2:'',photo2:'',body2:'',playerId2:null,frames:0,balls:0,foreign:0,own:0,luck:0,best:0,attacks:0,safeties:0,safFail:0,fouls:0,time:0,shots:0,breaks:0,breaksOk:0,fpts:0,extUsed:0});
 const counters=p=>Object.fromEntries(CNT.map(k=>[k,p[k]||0]));
-const STAT_ON0=['brk','best','attacks','foreign','own','luck','err','saf','safFail','fouls','time'];
-const STAT_ALL=['brk','best','attacks','foreign','own','luck','made','pct','err','saf','safFail','fouls','time','misses','shots','frames','fpts'];
+const STAT_ON0=['brk','best','attacks','foreign','own','luck','err','saf','safFail','fouls','time','ttp','fstr','cbk'];
+const STAT_ALL=['brk','best','attacks','foreign','own','luck','made','pct','err','saf','safFail','fouls','time','misses','shots','frames','fpts','ttp','fstr','cbk'];
 const DEFCFG=()=>({v:2,stats:STAT_ALL.map(id=>({id,on:STAT_ON0.includes(id),label:''})).sort((a,b)=>(STAT_ON0.indexOf(a.id)+1||99)-(STAT_ON0.indexOf(b.id)+1||99)),
   photos:true,bodies:true,simple:false,flags:true,title:true,timer:true,mclock:true,balls:true,acc:'#c9a14a',logo:'',sponsors:[],spInt:8,spBug:true,
   credit:true,tkOn:false,tk:'',tkLabel:'Новости',tkSpeed:110,people:[],ltDur:6,
@@ -1158,7 +1171,8 @@ function zeroBase(){return {pl:[0,1].map(()=>Object.assign(counters({}),{frames:
 function endFrameS(X,w,mt){
   const [A,B]=X.players, dur=Math.max(0,mt-X.fs.at);
   X.lastFrame={n:A.frames+B.frames,p:frameStats(X),dur,brk:X.fs.brk};
-  X.frameLog.push({w,a:A.balls,b:B.balls,dur});
+  const cb=X.fs.cb&&X.fs.cb[w]; // камбэк: победитель уступал 0:7 / 1:7 (соперник был в шаге от партии)
+  X.frameLog.push(cb?{w,a:A.balls,b:B.balls,dur,cb:cb[0]+':'+cb[1]}:{w,a:A.balls,b:B.balls,dur});
   X.players.forEach(q=>{q.balls=0;q.extUsed=0});
   X.series=0; X.fs=newFs(X.players,mt);
 }
@@ -1166,6 +1180,14 @@ function endFrameS(X,w,mt){
 function recvTurn(X,j){ if(!X.vis) X.vis=[-1,-1]; if(!X.sub) X.sub=[0,0]; X.vis[j]=(X.vis[j]??-1)+1; X.sub[j]=X.vis[j]%2; }
 function applyEv(X,e){
   const i=e.i, p=X.players[i], t=e.t; if(!p) return;
+  if(e.mt!=null&&t!=='reset'){ const h=X.players[X.turn]; if(h) h.tt=(h.tt||0)+Math.max(0,e.mt-(X.tAt||0)); X.tAt=Math.max(X.tAt||0,e.mt); } // время у стола — тому, чей был ход
+  applyEv0(X,e);
+  const bt=e.bt??X.ballsTo; // отслеживаем камбэк: соперник в одном шаге от партии, а у игрока 0 или 1 шар
+  if(!(e.lg??(X.game==='long'?1:0))&&bt>=4&&X.fs) for(const k of [0,1]){ const me=X.players[k].balls, op=X.players[1-k].balls;
+    if(op>=bt-1&&me<=1){ if(!X.fs.cb) X.fs.cb=[null,null]; const c=X.fs.cb[k]; if(!c||me<c[0]||(me===c[0]&&op>c[1])) X.fs.cb[k]=[me,op]; } }
+}
+function applyEv0(X,e){
+  const i=e.i, p=X.players[i], t=e.t;
   const pass=()=>{X.turn=1-i;X.series=0;recvTurn(X,1-i)};
   const long=(e.lg??(X.game==='long'?1:0))===1, o=X.players[1-i];
   if(SHOTS.includes(t)){
@@ -1205,12 +1227,12 @@ function applyEv(X,e){
     if(X.rk==='cut') X.fs.brk={i:-1,ok:null}; /* неполная: разбоя нет */
     if(X.turn!==i){ recvTurn(X,i); X.series=0; } X.turn=i; /* тот же игрок — серия продолжается */
   }
-  else if(t==='reset'){ X.players.forEach(q=>{CNT.forEach(k=>q[k]=0);q.best=0}); X.series=0; X.fs=newFs(X.players,e.mt||0); X.lastFrame=null; }
+  else if(t==='reset'){ X.players.forEach(q=>{CNT.forEach(k=>q[k]=0);q.best=0}); X.series=0; X.fs=newFs(X.players,e.mt||0); X.lastFrame=null; X.tAt=e.mt||0; }
 }
 function replay(X,cb){
   const b=X.base0||zeroBase();
   X.players.forEach((p,k)=>Object.assign(p,clone(b.pl[k])));
-  X.turn=b.turn||0; X.series=0; X.frameLog=[]; X.lastFrame=null; X.fs=newFs(X.players,b.at||0); X.rack=1;
+  X.turn=b.turn||0; X.series=0; X.frameLog=[]; X.lastFrame=null; X.fs=newFs(X.players,b.at||0); X.rack=1; X.tAt=b.at||0;
   X.vis=[-1,-1]; X.vis[X.turn]=0; X.sub=[0,0]; X.lastSaf=null; X.onT=16; X.rk=X.firstKind==='cut'?'cut':'full';
   X.log.forEach((e,k)=>{ if(cb) cb(e,k,X); applyEv(X,e); });
 }
@@ -1230,6 +1252,7 @@ function ev(t,i,pre){
   }
   if(S.frameLog.length>fl0&&tmUp()&&S.tm.fin&&winner()<0){ S.tm.fin=false; setTimeout(openTmDlg,60); }
   if(S.frameLog.length>fl0) S.fhPop={shown:Date.now(),dur:Math.max(2,S.cfg.fhDur||8)*1000}; // счёт стойки — ненадолго
+  { const lf=S.frameLog[S.frameLog.length-1]; if(S.frameLog.length>fl0&&lf&&lf.cb){ S.fhPop.cb={i:lf.w,s:lf.cb}; S.fhPop.dur=Math.max(S.fhPop.dur,12000); } } // камбэк — подсветка в эфире
   if(SHOTS.includes(t)||t==='frame+'||t==='rack'||e.s) clockRestart(true,wasBreak); // шары катятся / ставят пирамиду — ждём
   else if(t==='frame-'||t==='turn') clockRestart(false);
   save();
@@ -1271,16 +1294,33 @@ const STATDEF={
   misses:['Промахи',q=>q.attacks-q.foreign-q.own,null,-1],
   shots:['Ударов всего',q=>q.shots,null,0],
   frames:['Выиграно партий',q=>q.frames,null,1],
-  fpts:['Штрафных получено',q=>q.fpts||0,null,0]
+  fpts:['Штрафных получено',q=>q.fpts||0,null,0],
+  ttp:['Время у стола',q=>q.ttp,v=>v==null?'—':v+'%',1],
+  fstr:['Партий подряд',q=>q.fstr||0,null,1,1],
+  cbk:['Камбэк',q=>q.cbk||0,(v,q)=>v?`🔥 ${v}${q.cbs?' ('+q.cbs+')':''}`:'—',1,1]
 };
+const MATCH_ONLY=new Set(Object.keys(STATDEF).filter(k=>STATDEF[k][4])); // только в статистике встречи
+// время у стола (с текущим ходом), партии подряд, камбэки — дополняем статистику
+function liveTT(X=S){ const t=[0,1].map(k=>X.players[k].tt||0); if(winner()<0&&X.turn!=null&&t[X.turn]!=null) t[X.turn]+=Math.max(0,mel()-(X.tAt||0)); return t; }
+function addExtra(Q,isFrame){
+  const v=liveTT(), sum=v[0]+v[1];
+  Q.forEach((q,k)=>{ q.ttp=sum>=1000?Math.round(v[k]/sum*100):null; });
+  if(!isFrame){ const L=S.frameLog||[];
+    Q.forEach((q,k)=>{ let r=0,m=0; L.forEach(f=>{ if(f.w===k){r++;m=Math.max(m,r)} else if(f.w===1-k) r=0; }); q.fstr=m;
+      const cb=L.filter(f=>f.w===k&&f.cb); q.cbk=cb.length; q.cbs=cb.map(f=>'с '+f.cb).join(', '); }); }
+  return Q;
+}
 const isLong=()=>S.game==='long';
 const BASIC_STATS=['made','foreign','own']; /* BASIC: счёт и забитые шары */
-function statList(){ if(!isPro()) return BASIC_STATS.filter(id=>STATDEF[id]).map(id=>[STATDEF[id][0],...STATDEF[id].slice(1)]); return S.cfg.stats.filter(x=>x.on&&STATDEF[x.id]&&!(isLong()&&x.id==='frames')).map(x=>[x.label||STATDEF[x.id][0],...STATDEF[x.id].slice(1)])}
-function frameStats(X=S){
-  return X.players.map((p,i)=>{const b=X.fs.base[i]||{}, q={}; CNT.forEach(k=>q[k]=(p[k]||0)-(b[k]||0));
+function statList(){ if(!isPro()) return BASIC_STATS.filter(id=>STATDEF[id]).map(id=>[STATDEF[id][0],...STATDEF[id].slice(1)]); return S.cfg.stats.filter(x=>x.on&&STATDEF[x.id]&&!(isLong()&&['frames','fstr','cbk'].includes(x.id))).map(x=>[x.label||STATDEF[x.id][0],...STATDEF[x.id].slice(1)])}
+function frameStats(X=S,live){
+  const Q=X.players.map((p,i)=>{const b=X.fs.base[i]||{}, q={}; CNT.forEach(k=>q[k]=(p[k]||0)-(b[k]||0));
     q.best=X.fs.best[i]||0; q.frames=p.frames; q.brk=X.fs.brk?(X.fs.brk.i===i?X.fs.brk.ok:null):null; return q;});
+  const v=Q.map(q=>Math.max(0,q.tt||0)); if(live&&winner()<0&&v[X.turn]!=null) v[X.turn]+=Math.max(0,mel()-(X.tAt||0));
+  const sum=v[0]+v[1]; Q.forEach((q,k)=>q.ttp=sum>=1000?Math.round(v[k]/sum*100):null); // доля времени у стола в партии
+  return Q;
 }
-function matchStats(){ return S.players.map(p=>{const q=Object.assign({},p); q.brk=null; return q}); }
+function matchStats(){ return addExtra(S.players.map(p=>{const q=Object.assign({},p); q.brk=null; return q}),false); }
 
 /* ---- flags (inline SVG, без внешних сервисов) ---- */
 const H3=(a,b,c)=>`<rect width="3" height="1" fill="${a}"/><rect y="1" width="3" height="1" fill="${b}"/><rect y="2" width="3" height="1" fill="${c}"/>`;
@@ -1381,6 +1421,7 @@ function skeleton(){
    <div class="scr" data-s="chart"><div class="chc" data-k="chC"></div></div>
    <div class="scr" data-s="winner"><div class="win"><canvas class="spark"></canvas><div class="win-ph" data-k="wPh"></div><div class="win-r" data-k="wR"></div></div></div>
    <div class="lt" data-k="lt"></div>
+   <div class="cbk" data-k="cbk"></div>
    <div class="brk-cr"><span>Графика трансляции сделана с помощью</span><img src="/brand/bb-logo.svg" alt="Billiard Base"></div>
    <div class="ticker" data-k="tkr"><div class="tk-l" data-k="tkL"></div><div class="tk-v"><div class="tk-t" data-k="tkT"></div></div></div>
   </div>`;
@@ -1419,7 +1460,7 @@ function rowsHTML(list,rh){
   return `<div class="rows" style="--rh:${rh}px">${list.map(([a,k,b,lead],i)=>`<div class="row" style="--d:${(0.45+i*0.07).toFixed(2)}s"><div class="v l fitx${lead===0?' lead':''}">${esc(a)}</div><div class="k"><span class="fitt">${esc(k)}</span></div><div class="v fitx${lead===1?' lead':''}">${esc(b)}</div></div>`).join('')}</div>`;
 }
 function statRows(Q,isFrame,noBrk){
-  return statList().filter(r=>!(noBrk&&r[0]==='Начальный удар')).map(([l,f,fm,dir])=>{
+  return statList().filter(r=>!(noBrk&&r[0]==='Начальный удар')&&!(isFrame&&r[4])).map(([l,f,fm,dir])=>{
     const a=f(Q[0],isFrame), b=f(Q[1],isFrame);
     const show=(v,q)=>fm?fm(v,q,isFrame):(v==null?'—':v);
     let lead=null;
@@ -1438,7 +1479,7 @@ function statCard(kind){
   const [A,B]=S.players; const isF=kind==='frame', L=isLong(), unit=L?'пирамиды':'партии';
   let Q, clk, label, sa=A.frames, sb=B.frames, extra='';
   if(isF){
-    const cur=frameStats(); const empty=!cur[0].shots&&!cur[1].shots;
+    const cur=frameStats(S,true); const empty=!cur[0].shots&&!cur[1].shots;
     const ps=L?pyrScores():null;
     if(empty&&S.lastFrame){ Q=S.lastFrame.p; clk=fmtH(S.lastFrame.dur); label=`Статистика ${S.lastFrame.n}-й ${unit}`;
       if(L){ const f=ps[ps.length-2]; if(f){ sa=f.a; sb=f.b; } } }
@@ -1505,7 +1546,7 @@ function fhHTML(c){
   if(isLong()){ const f=L[L.length-1]; if(!f) return '';
     return `<div class="fh"><small>пирамида ${L.length}${f.k==='cut'?' · неполн.':''}</small><span><b class="${f.w===0?'w':''}">${f.a}</b>:<b class="${f.w===1?'w':''}">${f.b}</b></span></div>`; }
   return L.slice(-7).map((f,k,arr)=>{ const n=L.length-arr.length+k+1, isNew=prev!==undefined&&L.length>prev&&k===arr.length-1;
-    return `<div class="fh${isNew?' new':''}"><small>${n}</small><span><b class="${f.w===0?'w':''}">${f.a}</b>:<b class="${f.w===1?'w':''}">${f.b}</b></span></div>`; }).join('');
+    return `<div class="fh${isNew?' new':''}${f.cb?' cb':''}"><small>${f.cb?'🔥 ':''}${n}</small><span><b class="${f.w===0?'w':''}">${f.a}</b>:<b class="${f.w===1?'w':''}">${f.b}</b></span></div>`; }).join('');
 }
 /* ---- перерыв ---- */
 function breakHTML(){
@@ -1853,6 +1894,7 @@ function updateStage(c,first){
   const spc=setK(c,'spC',sponsCard()); spc.classList.toggle('big',sp.length<=2);
   // новые экраны
   setK(c,'fh',C.fhist?fhHTML(c):''); fhVis(c);
+  { const cb=S.fhPop&&S.fhPop.cb, p=cb&&S.players[cb.i]; setK(c,'cbk',p?`<span class="f">🔥</span><b>Камбэк</b><span>${esc(teamName(p))}<br>выиграл партию, уступая <i>${esc(cb.s)}</i></span>`:''); }
   const so=setK(c,'so',soHTML()); so.classList.toggle('has',!!so._h);
   setK(c,'pBg',breakBg()); setK(c,'pC',breakHTML());
   setK(c,'pSp',C.pSpons?sp.map((u,i)=>`<div class="sptile" data-spt="${i}" style="--d:${(1+i*.15).toFixed(2)}s"><img src="${esc(u)}" alt=""></div>`).join(''):'');
@@ -2011,8 +2053,8 @@ const SCR_NAME={bug:'Счёт',vs:'VS',frame:'Партия',match:'Встреч�
 function renderComm(){
   if(!isPro()){ $('comm').innerHTML=`<div class="cm-top"><h1>Экран комментатора</h1></div><div style="padding:40px 10px;text-align:center;color:#aab4cb;font-size:20px">${locked()?'Подписка на этот стол закончилась.':'Экран комментатора доступен в тарифе PRO.'}</div>`; return; }
   const el=$('comm'), [A,B]=S.players, w=winner(), L=isLong();
-  const cur=frameStats(), M=matchStats(), ids=STAT_ALL.filter(id=>!(L&&id==='frames'));
-  const tbl=(Q,isF)=>`<table class="cm-t">${ids.map(id=>{ const d=STATDEF[id], f=d[1], fm=d[2], dir=d[3];
+  const cur=frameStats(S,true), M=matchStats(), ids=STAT_ALL.filter(id=>!(L&&['frames','fstr','cbk'].includes(id)));
+  const tbl=(Q,isF)=>`<table class="cm-t">${ids.filter(id=>!(isF&&MATCH_ONLY.has(id))).map(id=>{ const d=STATDEF[id], f=d[1], fm=d[2], dir=d[3];
       const a=f(Q[0],isF), b=f(Q[1],isF), sh=(v,q)=>fm?fm(v,q,isF):(v==null?'—':v);
       const lead=dir&&a!=null&&b!=null&&a!==b?((dir>0?a>b:a<b)?0:1):null;
       return `<tr><td class="a${lead===0?' lead':''}">${esc(sh(a,Q[0]))}</td><td class="k">${esc(d[0])}</td><td class="b${lead===1?' lead':''}">${esc(sh(b,Q[1]))}</td></tr>`; }).join('')}</table>`;
@@ -2026,7 +2068,7 @@ function renderComm(){
   const fn=L?pyrName(S.rack,S.rk):`Партия ${A.frames+B.frames+1}`;
   const X=clone(S), fr=[]; replay(X,(e,k,Y)=>fr[k]=L?(Y.rack||1):Y.players[0].frames+Y.players[1].frames+1);
   const log=S.log.map((e,k)=>`<div><span class="f">${L?'П':'П'}${fr[k]}</span><span class="t">${fmtH(e.mt||0)}</span><span>${esc(surn(S.players[e.i]?S.players[e.i].name:''))} — ${esc(EVN[e.t]||e.t)}</span></div>`).slice(-25).reverse().join('');
-  const fh=(S.frameLog||[]).map((f,k)=>`<span><small>${L?'пирамида':'партия'} ${k+1}${f.k==='cut'?' · неполн.':''}</small><b class="${f.w===0?'w':''}">${f.a}</b>:<b class="${f.w===1?'w':''}">${f.b}</b></span>`).join('');
+  const fh=(S.frameLog||[]).map((f,k)=>`<span><small>${f.cb?'🔥 камбэк с '+f.cb+' · ':''}${L?'пирамида':'партия'} ${k+1}${f.k==='cut'?' · неполн.':''}</small><b class="${f.w===0?'w':''}">${f.a}</b>:<b class="${f.w===1?'w':''}">${f.b}</b></span>`).join('');
   const info=INFO.filter(([k])=>A.info[k]||B.info[k]).map(([k,l])=>`<tr><td class="a">${esc(A.info[k]||'—')}</td><td class="k">${l}</td><td class="b">${esc(B.info[k]||'—')}</td></tr>`).join('');
   const lastF=S.lastFrame&&!cur[0].shots&&!cur[1].shots;
   el.innerHTML=`<div class="cm-top"><h1>${esc(S.title)}${S.subtitle?' · '+esc(S.subtitle):''}</h1><span class="air">Экран комментатора — не в эфире · сейчас в эфире:<b>${esc(SCR_NAME[S.screen]||S.screen)}</b> <span class="net" id="net">Онлайн</span></span></div>
@@ -2155,6 +2197,7 @@ function tick0(only){
     r.querySelectorAll('[data-pc]').forEach(e=>e.textContent=pl>0?fmt(pl+999):'');
     r.querySelectorAll('[data-pst]').forEach(e=>e.textContent=pl>0?(S.cfg.pSub||''):(S.cfg.pEnd||''));
     fhVis(r);
+    { const cbE=r.querySelector('[data-k="cbk"]'); if(cbE){ const on=!!(S.fhPop&&S.fhPop.cb&&Date.now()-S.fhPop.shown<S.fhPop.dur&&r._scr==='bug'&&isPro()); if(cbE.classList.contains('on')!==on) cbE.classList.toggle('on',on); } }
     const ltE=r.querySelector('[data-k="lt"]'); if(ltE) ltE.classList.toggle('on',!!(S.lt&&Date.now()-S.lt.shown<S.lt.dur&&['bug','hidden','vs','frame','match'].includes(r._scr)));
     r.querySelectorAll('[data-spt]').forEach(e=>e.classList.toggle('cur',spN>1&&+e.dataset.spt===spI));
   }
