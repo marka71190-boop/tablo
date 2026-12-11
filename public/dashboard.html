@@ -26,6 +26,7 @@ h1{display:flex;align-items:center;gap:14px}.bbl{height:40px;width:auto;display:
 .btn{border:0;border-radius:10px;padding:11px 16px;font-weight:600;font-size:15px;color:#fff;background:#e4002b;text-decoration:none;display:inline-flex;align-items:center;gap:6px;justify-content:center}
 .btn.g{background:#11793f}.btn.s{background:#141d33;border:1px solid #26314f;color:#e9edf5}.btn.d{background:#3a0b16;border:1px solid #8a1426;color:#ffb3bd}
 .btn.sm{padding:8px 12px;font-size:14px}
+.chkl{display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}.mono{font-family:ui-monospace,monospace;font-size:.92em;word-break:break-all}
 .tname{font:600 22px Oswald;text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
 .live{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;background:#070b16;border-radius:10px;padding:12px;margin:10px 0}
 .live .n{font:500 17px Oswald;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -162,6 +163,16 @@ a.payl{color:#75F9B7;font-size:13px;margin-left:4px}
         <button class="btn s" id="brExport">⬇ Выгрузить сетку в Excel</button>
         <button class="btn d" id="brClear">Очистить сетку</button>
       </div>
+    </div>
+    <div class="card" style="margin-bottom:12px">
+      <h3>Сетка с bill4you по ссылке</h3>
+      <p class="muted" style="margin-bottom:12px;line-height:1.5">Вставьте ссылку на турнир с <b>bill4you.ru</b> — например <span class="mono">https://bill4you.ru/rus-billiard/tournament/16036/grid</span>. Табло заберёт игроков, счёт, столы и время матчей. С автообновлением сетка сама подтягивает новые результаты раз в минуту, пока её показывают в эфире.</p>
+      <div class="row">
+        <input class="in" id="b4yUrl" placeholder="https://bill4you.ru/…/tournament/…/grid" style="flex:1 1 320px">
+        <label class="chkl"><input type="checkbox" id="b4yAuto" checked> обновлять автоматически</label>
+        <button class="btn g" id="b4yGo">Загрузить с bill4you</button>
+      </div>
+      <div class="muted" id="b4ySt" style="margin-top:10px"></div>
     </div>
     <div class="card" id="brEdit"></div>
   </section>
@@ -575,8 +586,27 @@ function parseBlocks(ws,X){
   return {title:/^турнирная сетка/i.test(t)?'':t,rounds};
 }
 async function loadBr(){ BRK=await api('/api/bracket'); renderBr(); }
+function b4yRender(){
+  const st=$('b4ySt'), sr=BRK&&BRK.src; if(!st) return;
+  if(!sr){ st.innerHTML=''; return; }
+  if(!$('b4yUrl').value) $('b4yUrl').value=sr.url;
+  const t=sr.at?new Date(sr.at).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+  st.innerHTML=`Сетка связана с <a href="${esc(sr.url)}" target="_blank" rel="noopener" style="color:#75F9B7">bill4you</a> · обновлена ${t}${sr.err?` · <span style="color:#e06c6c">${esc(sr.err)}</span>`:''}
+    · <label class="chkl"><input type="checkbox" id="b4yAuto2" ${sr.auto?'checked':''}> автообновление</label> · <button class="btn s sm" id="b4yRe">Обновить сейчас</button> <button class="btn d sm" id="b4yUn">Отвязать</button>`;
+  $('b4yAuto2').onchange=async e=>{ BRK=await api('/api/bracket/src',{method:'PATCH',body:{auto:e.target.checked}}); toast(e.target.checked?'Автообновление включено':'Автообновление выключено'); b4yRender(); };
+  $('b4yRe').onclick=()=>b4yLoad(sr.url,sr.auto);
+  $('b4yUn').onclick=async()=>{ BRK=await api('/api/bracket/src',{method:'PATCH',body:{unlink:true}}); toast('Ссылка отвязана, сетка осталась'); renderBr(); };
+}
+async function b4yLoad(url,auto){
+  const b=$('b4yGo'); b.disabled=true; const t0=b.textContent; b.textContent='Загружаю…';
+  try{ BRK=await api('/api/bracket/import',{method:'POST',body:{url,auto}});
+    const total=BRK.rounds.reduce((n,r)=>n+r.matches.length,0); toast(`Сетка загружена с bill4you: ${BRK.rounds.length} раунд(ов), ${total} матч(ей)`); renderBr();
+  }catch(e){ if(!(e&&e.error)) toast('Не удалось загрузить сетку',true); }
+  finally{ b.disabled=false; b.textContent=t0; }
+}
+$('b4yGo').onclick=()=>{ const u=$('b4yUrl').value.trim(); if(!u) return toast('Вставьте ссылку на турнир bill4you',true); b4yLoad(u,$('b4yAuto').checked); };
 function renderBr(){
-  const box=$('brEdit');
+  b4yRender(); const box=$('brEdit');
   if(!BRK||!BRK.rounds||!BRK.rounds.length){ box.innerHTML='<div class="empty">Сетка не загружена. Скачайте шаблон, заполните игроков первого раунда и загрузите файл.</div>'; return; }
   box.innerHTML=`<div class="row" style="margin-bottom:10px"><input class="in" id="brTitle" placeholder="Название турнира" value="${esc(BRK.title||'')}" style="flex:1"><button class="btn g" id="brSave">Сохранить сетку</button></div>`+
     BRK.rounds.map((r,ri)=>`<div class="brr"><h4>Раунд <input class="in" data-rn="${ri}" value="${esc(r.name)}">${r.side==='lower'?'<span class="muted">нижняя сетка</span>':r.side==='upper'?'<span class="muted">верхняя сетка</span>':''}</h4>${r.matches.map((m,k)=>{const wi=winIdx(m), wa=wi===0, wb=wi===1;
@@ -584,7 +614,7 @@ function renderBr(){
   $('brSave').onclick=saveBr;
 }
 function collectBr(){
-  const b={title:$('brTitle').value,rounds:BRK.rounds.map(r=>({name:r.name,matches:r.matches.map(m=>({...m}))}))};
+  const b={title:$('brTitle').value,src:BRK.src,rounds:BRK.rounds.map(r=>({name:r.name,side:r.side,matches:r.matches.map(m=>({...m}))}))};
   document.querySelectorAll('[data-rn]').forEach(el=>b.rounds[+el.dataset.rn].name=el.value);
   document.querySelectorAll('.brm').forEach(row=>{ const [ri,k]=row.dataset.m.split(':').map(Number), m=b.rounds[ri].matches[k];
     row.querySelectorAll('[data-f]').forEach(el=>{ const f=el.dataset.f, v=el.value.trim();
