@@ -252,6 +252,24 @@ button{font:inherit;cursor:pointer}
 .brk-sp .sptile{width:260px;height:130px;padding:16px}
 #pauseBtn.go,#cPause.go{background:#16a34a!important;color:#fff!important;border-color:#16a34a!important;animation:pulse 1.2s infinite}
 #cClock,#cClk{cursor:pointer}
+/* логотипы турнира и организаторов: плитки с анимацией (перерыв, шапки экранов статистики) */
+.tl{position:relative;display:flex;align-items:center;justify-content:center;border-radius:10px;overflow:hidden;padding:6px 12px}
+.tl.tlw{background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tl.tld{background:rgba(10,12,11,.9);box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.08)}
+.tl img{display:block;object-fit:contain;animation:tlfloat 5s ease-in-out infinite;animation-delay:var(--fd,0s)}
+.tl::after{content:'';position:absolute;top:0;bottom:0;width:45%;left:-70%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.6),transparent);transform:skewX(-18deg);animation:tlshine 6s ease-in-out infinite;animation-delay:var(--sd,1.4s);pointer-events:none}
+.on .tl{animation:tlin 1s cubic-bezier(.16,1,.3,1) both;animation-delay:var(--d,.6s)}
+@keyframes tlin{from{opacity:0;transform:scale(.55) rotate(-8deg);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@keyframes tlshine{0%,72%{left:-70%}100%{left:140%}}
+@keyframes tlfloat{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+.hd .lg .tls{position:relative;width:134px;height:68px}
+.hd .lg .tl{position:absolute;inset:0;padding:5px 8px;transition:opacity .8s}
+.hd .lg .tl img{max-width:118px;max-height:56px}
+.hd .lg .tl:not(.cur){opacity:0!important}
+.brk-lg.tlr{height:170px;gap:36px}
+.brk-lg .tl{height:160px;padding:12px 22px;border-radius:16px}
+.brk-lg .tl img{max-height:136px;max-width:340px}
+.brk-bg .blur{filter:blur(18px) brightness(.8) saturate(1.1);transform:scale(1.12)}
 /* камбэк: плашка над счётом и отметка в истории партий */
 .cbk{position:absolute;left:50%;bottom:272px;transform:translate(-50%,30px) scale(.9);opacity:0;transition:transform .7s cubic-bezier(.16,1,.3,1),opacity .5s;display:flex;align-items:center;gap:18px;
   padding:14px 34px;border-radius:14px;background:linear-gradient(90deg,#7a1f0c,#d9480f 35%,#f59f00 65%,#7a1f0c);background-size:200% 100%;animation:cbflow 3s linear infinite;
@@ -885,7 +903,7 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
     </div>
     <div class="sub2">Свой фон перерыва (картинка или видео MP4/WebM до 40 МБ)</div>
     <div class="photo-in" style="margin-top:8px"><span class="th" id="thPBg"></span><input type="file" accept="image/*,video/mp4,video/webm" id="fPBg"><button class="sm" id="clrPBg">✕</button></div>
-    <div class="chks"><label class="chk"><input type="checkbox" data-cfg="pScore"> Показывать счёт</label><label class="chk"><input type="checkbox" data-cfg="pSpons"> Показывать спонсоров</label></div>
+    <div class="chks"><label class="chk"><input type="checkbox" data-cfg="pBgBlur"> Размыть фон (например, афишу турнира)</label><label class="chk"><input type="checkbox" data-cfg="pScore"> Показывать счёт</label><label class="chk"><input type="checkbox" data-cfg="pSpons"> Показывать спонсоров</label></div>
   </details>
 
   <details class="card2 set">
@@ -924,6 +942,9 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
     <summary>Логотип и спонсоры</summary>
     <div class="sub2">Логотип турнира (в шапке плашек)</div>
     <div class="photo-in" style="margin-top:8px"><span class="th" id="thLogo" style="background-size:contain;background-color:#f7f3e8"></span><input type="file" accept="image/*" id="fLogo"><button class="sm" id="clrLogo">✕</button></div>
+    <div class="sub2">Логотипы турнира и организаторов — анимируются в перерыве и в шапке экранов статистики</div>
+    <div class="logos" id="tlList"></div>
+    <div class="bar2"><label class="sm" style="cursor:pointer">+ Добавить логотип турнира<input type="file" accept="image/*" id="fTLogo" multiple hidden></label><span class="hint" style="margin:0">☀ — белая подложка (для логотипов на белом фоне), ☾ — тёмная</span></div>
     <div class="sub2">Логотипы спонсоров</div>
     <div class="logos" id="spList"></div>
     <div class="bar2"><label class="sm" style="cursor:pointer">+ Добавить логотип<input type="file" accept="image/*" id="fSpons" multiple hidden></label></div>
@@ -1452,9 +1473,19 @@ function fullHTML(p,side){
   if(p.photo) return `<div class="ava"><img src="${esc(p.photo)}" alt=""></div>${f}`;
   return SILB+f;
 }
+/* логотипы турнира (cfg.tLogos: [{u, light}]): в шапке экранов — слева нечётные, справа чётные, по очереди; без них — логотип клуба */
+const tLogos=()=>(S.cfg.tLogos||[]).filter(x=>x&&x.u);
+const tlTile=(x,k,st)=>`<div class="tl ${x.light?'tlw':'tld'}" style="--d:${(.7+k*.18).toFixed(2)}s;--sd:${(1.6+k*.9).toFixed(1)}s;--fd:${(k*.7).toFixed(1)}s;${st||''}"><img src="${esc(x.u)}" alt=""></div>`;
+function hdLg(side){
+  const L=tLogos();
+  if(!L.length) return S.cfg.logo?`<img src="${esc(S.cfg.logo)}" alt="">`:'';
+  const mine=L.length===1?L:L.filter((_,k)=>k%2===side);
+  return `<div class="tls" data-tlg="${side}">${mine.map((x,k)=>tlTile(x,k+side).replace('class="tl ',`class="tl ${k?'':'cur '}`)).join('')}</div>`;
+}
+const hdLgs=()=>[hdLg(0),hdLg(1)];
 function hdHTML(){
-  const lg=S.cfg.logo?`<img src="${esc(S.cfg.logo)}" alt="">`:'';
-  return `<div class="hd shine"><span class="lg">${lg}</span><span class="tt fitt">${esc(S.title)}</span><span class="lg">${lg}</span></div><div class="st fitt">${esc([S.subtitle,racePhrase()].filter(Boolean).join(' · '))}</div>`;
+  const [l1,l2]=hdLgs();
+  return `<div class="hd shine"><span class="lg">${l1}</span><span class="tt fitt">${esc(S.title)}</span><span class="lg">${l2}</span></div><div class="st fitt">${esc([S.subtitle,racePhrase()].filter(Boolean).join(' · '))}</div>`;
 }
 function rowsHTML(list,rh){
   return `<div class="rows" style="--rh:${rh}px">${list.map(([a,k,b,lead],i)=>`<div class="row" style="--d:${(0.45+i*0.07).toFixed(2)}s"><div class="v l fitx${lead===0?' lead':''}">${esc(a)}</div><div class="k"><span class="fitt">${esc(k)}</span></div><div class="v fitx${lead===1?' lead':''}">${esc(b)}</div></div>`).join('')}</div>`;
@@ -1511,7 +1542,7 @@ function vsCard(){
 function sponsCard(){
   const L=S.cfg.sponsors||[]; if(!L.length) return '';
   const lg=S.cfg.logo?`<img src="${esc(S.cfg.logo)}" alt="">`:'';
-  return `<div class="hd shine"><span class="lg">${lg}</span><span class="tt fitt">Партнёры турнира</span><span class="lg">${lg}</span></div>
+  return `<div class="hd shine"><span class="lg">${hdLg(0)}</span><span class="tt fitt">Партнёры турнира</span><span class="lg">${hdLg(1)}</span></div>
     <div class="spgrid">${L.map((u,i)=>`<div class="sptile" data-spt="${i}" style="--d:${(0.5+i*0.15).toFixed(2)}s"><img src="${esc(u)}" alt=""></div>`).join('')}</div>`;
 }
 function picHTML(p,side){
@@ -1551,9 +1582,9 @@ function fhHTML(c){
 /* ---- перерыв ---- */
 function breakHTML(){
   const C=S.cfg, [A,B]=S.players;
-  const lg=C.logo?`<img src="${esc(C.logo)}" alt="">`:'';
+  const TL=tLogos(), lg=TL.length?TL.map((x,k)=>tlTile(x,k)).join(''):(C.logo?`<img src="${esc(C.logo)}" alt="">`:'');
   const nm=(p,r)=>`<div class="n">${r?'':(C.flags?flag(p.country):'')}<span class="fitx">${esc(teamName(p))}</span>${r&&C.flags?flag(p.country):''}</div>`;
-  return `<div class="brk-lg rv" style="--d:.15s">${lg}</div>
+  return `<div class="brk-lg ${TL.length?'tlr':''} rv" style="--d:.15s">${lg}</div>
     <div class="brk-t rv fitt" style="--d:.3s">${esc(C.pTitle||'Перерыв')}</div>
     <div class="brk-s rv" style="--d:.45s" data-pst></div>
     <div class="brk-n rv" style="--d:.55s" data-pc></div>
@@ -1561,7 +1592,8 @@ function breakHTML(){
 }
 function breakBg(){
   const C=S.cfg; if(!C.pBg) return '';
-  return C.pBgKind==='video'?`<video src="${esc(C.pBg)}" autoplay muted loop playsinline></video>`:`<img src="${esc(C.pBg)}" alt="">`;
+  const bl=C.pBgBlur?' class="blur"':''; // размытый фон (например, афиша турнира)
+  return C.pBgKind==='video'?`<video${bl} src="${esc(C.pBg)}" autoplay muted loop playsinline></video>`:`<img${bl} src="${esc(C.pBg)}" alt="">`;
 }
 /* ---- победитель ---- */
 const winTitle=()=>String(S.cfg.winTitle||'').trim()||'Победитель матча';
@@ -1702,7 +1734,7 @@ function pollHTML(){
   const [A,B]=S.players, t=POLL.total, pa=t?Math.round(POLL.a/t*100):50, pb=t?100-pa:50;
   const lg=S.cfg.logo?`<img src="${esc(S.cfg.logo)}" alt="">`:'';
   const pp=(p,pc,i)=>`<div class="pl-p"><div class="ph" style="${mPhoto(p,i)||p.photo?`background-image:url('${esc(p.photo)}')`:''}"></div><div><div class="nm2 fitt">${esc(teamName(p))}</div><div class="pc">${t?pc+'%':'—'}</div><div class="bar"><i style="width:${t?pc:0}%"></i></div></div></div>`;
-  return `<div class="hd shine"><span class="lg">${lg}</span><span class="tt fitt">Кто победит?</span><span class="lg">${lg}</span></div>
+  return `<div class="hd shine"><span class="lg">${hdLg(0)}</span><span class="tt fitt">Кто победит?</span><span class="lg">${hdLg(1)}</span></div>
     <div class="pl-b">${pp(A,pa,0)}${pp(B,pb,1)}<div class="pl-q"><div class="qr" data-qr="${esc(voteUrl())}"></div><div class="u">Голосуйте с телефона<br><b>${esc(voteUrl().replace(/^https?:\/\//,''))}</b></div></div></div>
     <div class="pl-f">${POLL.open?'Голосование открыто':'Голосование закрыто'} · проголосовало: ${t}</div>`;
 }
@@ -1743,7 +1775,7 @@ function chartSVG(W,H,big){
 function chartCard(){
   const [A,B]=S.players, L=isLong(), lg=S.cfg.logo?`<img src="${esc(S.cfg.logo)}" alt="">`:'';
   const v=p=>L?p.frames:made(p);
-  return `<div class="hd shine"><span class="lg">${lg}</span><span class="tt fitt">${L?'Ход матча':'Забитые шары по ходу матча'}</span><span class="lg">${lg}</span></div>
+  return `<div class="hd shine"><span class="lg">${hdLg(0)}</span><span class="tt fitt">${L?'Ход матча':'Забитые шары по ходу матча'}</span><span class="lg">${hdLg(1)}</span></div>
     <div class="ch-l"><span><i style="background:var(--g)"></i>${esc(teamName(A))}<b style="color:var(--g)">${v(A)}</b></span><span><i style="background:#e9e1c8"></i>${esc(teamName(B))}<b>${v(B)}</b></span></div>
     ${chartSVG(1600,740,true)}`;
 }
@@ -1900,7 +1932,7 @@ function updateStage(c,first){
   setK(c,'pSp',C.pSpons?sp.map((u,i)=>`<div class="sptile" data-spt="${i}" style="--d:${(1+i*.15).toFixed(2)}s"><img src="${esc(u)}" alt=""></div>`).join(''):'');
   const wn=winnerHTML(); setK(c,'wPh',wn.ph); setK(c,'wR',wn.r); c.querySelector('.win').classList.toggle('nph',!wn.ph&&winner()>=0);
   const lg=C.logo?`<img src="${esc(C.logo)}" alt="">`:'';
-  setK(c,'brHd',`<div class="hd shine"><span class="lg">${lg}</span><span class="tt fitt">${esc((BR&&BR.title)||S.title)}</span><span class="lg">${lg}</span></div>`);
+  setK(c,'brHd',`<div class="hd shine"><span class="lg">${hdLg(0)}</span><span class="tt fitt">${esc((BR&&BR.title)||S.title)}</span><span class="lg">${hdLg(1)}</span></div>`);
   setK(c,'brW',bracketHTML());
   setK(c,'lt',S.lt?`<div class="lt-bar"></div><div class="lt-b"><div class="lt-n">${esc(S.lt.name)}</div>${S.lt.role?`<div class="lt-r">${esc(S.lt.role)}</div>`:''}</div>`:'');
   updSide(c);
@@ -2021,6 +2053,7 @@ function renderCfg(force){
   document.querySelectorAll('[data-cfg]').forEach(el=>el.checked=el.dataset.cfg==='credit'?(!isPro()||S.cfg.credit!==false):!!S.cfg[el.dataset.cfg]);
   { const cr=document.querySelector('[data-cfg="credit"]'); if(cr) cr.disabled=!isPro(); }
   document.querySelectorAll('[data-col]').forEach(el=>{ if(document.activeElement!==el) el.value=S.cfg[el.dataset.col]; });
+  $('tlList').innerHTML=tLogos().map((x,i)=>`<div class="logo" style="background-image:url('${esc(x.u)}');background-color:${x.light?'#fff':'#0e100f'}"><button data-tlrm="${i}">✕</button><button data-tllt="${i}" title="Подложка" style="right:auto;left:-8px;background:#26314f">${x.light?'☀':'☾'}</button></div>`).join('')||'<span class="hint" style="margin:0">Пока нет — в шапке экранов показывается логотип турнира выше</span>';
   $('spList').innerHTML=(S.cfg.sponsors||[]).map((u,i)=>`<div class="logo" style="background-image:url('${esc(u)}')"><button data-sprm="${i}">✕</button></div>`).join('')||'<span class="hint" style="margin:0">Пока нет логотипов</span>';
   $('thLogo').style.backgroundImage=S.cfg.logo?`url('${S.cfg.logo}')`:'';
 }
@@ -2196,6 +2229,7 @@ function tick0(only){
     r.querySelectorAll('[data-pc]').forEach(e=>e.textContent=pl>0?fmt(pl+999):'');
     r.querySelectorAll('[data-pst]').forEach(e=>e.textContent=pl>0?(S.cfg.pSub||''):(S.cfg.pEnd||''));
     fhVis(r);
+    r.querySelectorAll('[data-tlg]').forEach(g=>{ const t=g.children, n=t.length; if(n<2) return; const k=Math.floor(Date.now()/6000)%n; for(let j=0;j<n;j++){ const on=j===k; if(t[j].classList.contains('cur')!==on) t[j].classList.toggle('cur',on); } });
     { const cbE=r.querySelector('[data-k="cbk"]'); if(cbE){ const on=!!(S.fhPop&&S.fhPop.cb&&Date.now()-S.fhPop.shown<S.fhPop.dur&&r._scr==='bug'&&isPro()); if(cbE.classList.contains('on')!==on) cbE.classList.toggle('on',on); } }
     const ltE=r.querySelector('[data-k="lt"]'); if(ltE) ltE.classList.toggle('on',!!(S.lt&&Date.now()-S.lt.shown<S.lt.dur&&['bug','hidden','vs','frame','match'].includes(r._scr)));
     r.querySelectorAll('[data-spt]').forEach(e=>e.classList.toggle('cur',spN>1&&+e.dataset.spt===spI));
@@ -2245,6 +2279,8 @@ document.addEventListener('click',e=>{
   else if(b.dataset.up!=null||b.dataset.dn!=null){ const i=+(b.dataset.up??b.dataset.dn), j=b.dataset.up!=null?i-1:i+1, L=S.cfg.stats; if(j<0||j>=L.length) return; [L[i],L[j]]=[L[j],L[i]]; save(); renderCfg(true); }
   else if(b.dataset.clr!=null){snap();S.players[+b.dataset.clr][b.dataset.kind]='';save();}
   else if(b.dataset.sprm!=null){snap();S.cfg.sponsors.splice(+b.dataset.sprm,1);save();renderCfg(true);}
+  else if(b.dataset.tlrm!=null){snap();S.cfg.tLogos.splice(+b.dataset.tlrm,1);save();renderCfg(true);}
+  else if(b.dataset.tllt!=null){const x=S.cfg.tLogos[+b.dataset.tllt]; x.light=!x.light; save(); renderCfg(true);}
   else if(b.dataset.copy){const el=$(b.dataset.copy);el.select();
     const done=()=>{b.textContent='Скопировано ✓';setTimeout(()=>b.textContent='Копировать',1500)};
     try{navigator.clipboard.writeText(el.value).then(done,()=>{document.execCommand('copy');done()})}catch(e){try{document.execCommand('copy')}catch(_){};done()}}
@@ -2347,6 +2383,12 @@ function uploadImg(file,max,done){
 }
 $('fLogo').onchange=e=>{ uploadImg(e.target.files[0],1200,url=>{ snap(); S.cfg.logo=url; save(); renderCfg(true); }); e.target.value=''; };
 $('clrLogo').onclick=()=>{ snap(); S.cfg.logo=''; save(); renderCfg(true); };
+// подложка по углу картинки: светлый непрозрачный фон (как у логотипа на белом) — белая плитка, иначе тёмная
+function tlLight(url,cb){ const im=new Image(); im.onload=()=>{ try{ const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d'); x.drawImage(im,0,0);
+      const W=c.width-3, H=c.height-3, px=[[2,2],[W,2],[2,H],[W,H]].map(([u,v])=>x.getImageData(u,v,1,1).data); // четыре угла
+      cb(px.filter(d=>d[3]>200&&(d[0]+d[1]+d[2])/3>190).length>=3); }catch(e){ cb(false); } }; im.onerror=()=>cb(false); im.src=url; }
+$('fTLogo').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; // по очереди — порядок как у выбранных файлов
+  const next=()=>{ const f=fs.shift(); if(!f) return; uploadImg(f,1200,url=>tlLight(url,light=>{ S.cfg.tLogos=(S.cfg.tLogos||[]).concat({u:url,light}).slice(0,6); save(); renderCfg(true); next(); })); }; next(); };
 $('fSpons').onchange=e=>{ [...e.target.files].forEach(f=>uploadImg(f,1200,url=>{ S.cfg.sponsors=(S.cfg.sponsors||[]).concat(url); save(); renderCfg(true); })); e.target.value=''; };
 $('newFrameStats').onclick=()=>ev('reset',0);
 function freshMatch(){
