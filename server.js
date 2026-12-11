@@ -483,7 +483,90 @@ function cleanBracket(b) {
       table: clean(m && m.table, 30), time: clean(m && m.time, 30)
     }))
   }));
-  return { title: clean(b && b.title, 120), rounds, updated: Date.now() };
+  const out = { title: clean(b && b.title, 120), rounds, updated: Date.now() };
+  const src = b && b.src; const su = src && b4yUrl(src.url);
+  if (su) out.src = { url: su, auto: !!src.auto, at: num(src.at) || 0 };
+  return out;
+}
+
+/* ---- сетка с bill4you.ru по ссылке: берём HTML страницы /tournament/<id>/grid и разбираем матчи ---- */
+function b4yUrl(u) { // только bill4you.ru, приводим к странице сетки
+  const m = /^(?:https?:\/\/)?(?:www\.)?bill4you\.ru\/([\w-]+)\/tournament\/(\d+)/i.exec(String(u || '').trim());
+  return m ? `https://bill4you.ru/${m[1]}/tournament/${m[2]}/grid` : null;
+}
+const unHtml = (t) => String(t || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&laquo;/g, '«').replace(/&raquo;/g, '»')
+  .replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const RN_B = (n) => n === 1 ? 'Финал' : n === 2 ? 'Полуфинал' : n === 4 ? 'Четвертьфинал' : `1/${n} финала`;
+function parseB4Y(html) {
+  const tm = /<title>([^<]*)<\/title>/i.exec(html), tt = unHtml(tm && tm[1]);
+  const q = /«(.+)»/.exec(tt); const title = q ? q[1].trim() : '';
+  const groups = []; const idNo = {};
+  html.split('new-tournament-grid__round-wrapper').slice(1).forEach((ch) => {
+    const h = /<h2 class="title">([\s\S]*?)<\/h2>/.exec(ch);
+    const name = unHtml(h && h[1].replace(/<span class="bestof">[\s\S]*?<\/span>/, ''));
+    const byS = {};
+    ch.split(/<li id="/).slice(1).forEach((li) => {
+      const at = (k) => { const r = new RegExp(k + '="([^"]*)"').exec(li); return r ? r[1] : ''; };
+      const id = at('data-match-id'), side = at('data-grid-side') === 'lower' ? 'lower' : 'upper';
+      const noM = /match-item__number">\s*#(\d+)/.exec(li); const no = noM ? +noM[1] : null;
+      if (id && no != null) idNo[id] = no;
+      const pl = (cls) => {
+        const i = li.indexOf('match-item__participant ' + cls); if (i < 0) return {};
+        const ends = ['score-details', 'match-item__participant second', 'match-item__info-footer'].map((k) => li.indexOf(k, i + 30)).filter((k) => k > 0);
+        const b = li.slice(i, ends.length ? Math.min(...ends) : undefined);
+        const nm = /participant__name">([\s\S]*?)<\/span>/.exec(b), sd = /participant__draft">([^<]*)</.exec(b);
+        const fl = /flags\/flat\/ico\/([A-Za-z]{2})\./.exec(b), sc = /participant__score[^"]*">([^<]*)</.exec(b);
+        const st = unHtml(sc && sc[1]);
+        return { name: unHtml(nm && nm[1]), seed: sd && /^\d+$/.test(sd[1].trim()) ? +sd[1].trim() : null,
+          x: /participant__unset/.test(b), cc: fl ? fl[1].toLowerCase() : '', s: /^\d+$/.test(st) ? +st : null, t: /тп|т\.п/i.test(st) ? 'ТП' : '' };
+      };
+      const A = pl('first'), B = pl('second');
+      const tb = /match-item__table-name">([^<]*)</.exec(li), dt = /info-header__date">([^<]*)</.exec(li);
+      const table = unHtml(tb && tb[1]);
+      (byS[side] = byS[side] || []).push({ no, a: A.name || '', b: B.name || '', ca: A.cc || '', cb: B.cc || '', sa: A.s ?? null, sb: B.s ?? null,
+        ta: A.t || '', tb: B.t || '', xa: !!A.x, xb: !!B.x, seedA: A.seed ?? null, seedB: B.seed ?? null,
+        _w: at('data-winner'), _l: at('data-loser'), table: /^стол\s*-?$/i.test(table) ? '' : table, time: unHtml(dt && dt[1]) });
+    });
+    for (const side of Object.keys(byS)) groups.push({ name, side, matches: byS[side] });
+  });
+  const hasLower = groups.some((g) => g.side === 'lower');
+  groups.forEach((g) => {
+    if (!hasLower) g.side = '';
+    g.matches.forEach((m) => { m.wTo = idNo[m._w] ?? null; m.lTo = idNo[m._l] ?? null; delete m._w; delete m._l; });
+    if (!g.name || /^раунд\s*-?\s*$/i.test(g.name)) g.name = RN_B(g.matches.length);
+    g.name = g.name.replace(/^раунд\s*-\s*(1\/\d+)$/i, '$1 финала').replace(/^(.)/, (c) => c.toUpperCase());
+  });
+  const mn = (g) => Math.min(...g.matches.map((m) => m.no ?? 1e9));
+  groups.sort((x, y) => mn(x) - mn(y));
+  return { title, rounds: groups };
+}
+// результаты, сохранённые с пульта, не теряем, пока на bill4you их ещё нет
+function keepLocal(nb, old) {
+  if (!old || !old.rounds) return nb;
+  const res = {}; old.rounds.forEach((r) => r.matches.forEach((m) => { if (m.sa != null || m.sb != null) res[normName(m.a) + '|' + normName(m.b)] = m; }));
+  nb.rounds.forEach((r) => r.matches.forEach((m) => {
+    if (m.sa != null || m.sb != null || m.ta || m.tb || !m.a || !m.b) return;
+    const o = res[normName(m.a) + '|' + normName(m.b)]; if (o) { m.sa = o.sa; m.sb = o.sb; }
+  }));
+  return nb;
+}
+const b4yBusy = new Set();
+async function b4yImport(club, url, auto) {
+  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (BilliardBase scoreboard)', Accept: 'text/html' }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(r.status === 404 ? 'На bill4you нет такой страницы' : 'bill4you ответил ошибкой ' + r.status);
+  const html = await r.text(); if (html.length > 8e6) throw new Error('Страница слишком большая');
+  const g = parseB4Y(html), total = g.rounds.reduce((n, x) => n + x.matches.length, 0);
+  if (!total) throw new Error('На странице не нашлось сетки. Нужна ссылка на вкладку «Сетка» турнира с жеребьёвкой');
+  const old = get(K(club, 'bracket'), null);
+  const br = propagate(keepLocal(cleanBracket({ title: g.title || (old && old.title) || '', rounds: g.rounds, src: { url, auto, at: Date.now() } }), old));
+  set(K(club, 'bracket'), br); return br;
+}
+function b4ySoon(club) { // автообновление: не чаще раза в минуту, когда сетку кто-то смотрит
+  const br = get(K(club, 'bracket'), null);
+  if (!br || !br.src || !br.src.auto || Date.now() - (br.src.at || 0) < 60000 || b4yBusy.has(club)) return;
+  b4yBusy.add(club);
+  b4yImport(club, br.src.url, true).catch((e) => { const b = get(K(club, 'bracket'), null); if (b && b.src) { b.src.at = Date.now(); b.src.err = clean(e.message, 120); set(K(club, 'bracket'), b); } })
+    .finally(() => b4yBusy.delete(club));
 }
 // индекс победителя: 0 — первый игрок, 1 — второй, null — ещё не определён
 function mWinIdx(m) {
@@ -622,7 +705,7 @@ async function api(req, res, url) {
 
   if (p === '/api/bracket' && m === 'GET') { // табло читает сетку своего клуба по ?t=<стол>
     const t = url.searchParams.get('t'), club = (t && tableClub.get(t)) || clubOf(req) || MAIN;
-    return json(res, get(K(club, 'bracket'), null));
+    b4ySoon(club); return json(res, get(K(club, 'bracket'), null));
   }
 
   // опрос зрителей «Кто победит?»: голосовать может кто угодно по ссылке/QR, один голос с устройства
@@ -799,6 +882,18 @@ async function api(req, res, url) {
       putState(id, st, elNow(L), null);
     }
     return json(res, { ok: true, applied: ids.length, busy });
+  }
+  if (p === '/api/bracket/import' && m === 'POST') {
+    const b = await readBody(req); const u = b4yUrl(b.url);
+    if (!u) return json(res, { error: 'Нужна ссылка на турнир bill4you.ru, например https://bill4you.ru/rus-billiard/tournament/16036/grid' }, 400);
+    if (limited('b4y:' + C, 30)) return json(res, { error: 'Слишком часто. Подождите несколько минут.' }, 429);
+    tries.get('b4y:' + C).push(Date.now());
+    try { return json(res, await b4yImport(C, u, !!b.auto)); } catch (e) { return json(res, { error: e.name === 'TimeoutError' ? 'bill4you не ответил вовремя' : e.message }, 502); }
+  }
+  if (p === '/api/bracket/src' && m === 'PATCH') { // включить/выключить автообновление или отвязать ссылку
+    const b = await readBody(req); const br = get(K(C, 'bracket'), null); if (!br) return json(res, { error: 'Сетка не загружена' }, 404);
+    if (b.unlink) delete br.src; else if (br.src) br.src.auto = !!b.auto;
+    set(K(C, 'bracket'), br); return json(res, br);
   }
   if (p === '/api/bracket' && m === 'PUT') { const b = await readBody(req); const br = propagate(cleanBracket(b)); set(K(C, 'bracket'), br); return json(res, br); }
   if (p === '/api/bracket' && m === 'DELETE') { del(K(C, 'bracket')); return json(res, { ok: true }); }
