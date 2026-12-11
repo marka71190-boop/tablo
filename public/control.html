@@ -562,6 +562,11 @@ body.comm #comm{display:block;max-width:1400px;margin:0 auto;padding:14px}
 .fields label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#aab4cb}
 .fields input,.fields select{width:100%;min-width:0;background:#070b16;border:1px solid #26314f;color:#fff;border-radius:8px;padding:10px;font:inherit;font-size:16px}
 .f3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin-top:10px;padding:18px 14px;border:2px dashed #b9b2a0;border-radius:12px;background:rgba(0,0,0,.025);text-align:center;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.drop b{font-size:14px}.drop span{font-size:12px;opacity:.7}
+.drop:hover{border-color:#2f7d4f}
+body.dragf .drop,body.dragf .photo-in{outline:2px dashed #2f7d4f;outline-offset:3px}
+.drop.over,.photo-in.over{background:rgba(47,125,79,.14);border-color:#2f7d4f;transform:scale(1.01)}
 .photo-in{display:flex;align-items:center;gap:10px;min-width:0}.photo-in input{flex:1;font-size:13px!important;padding:8px!important}
 .photo-in .th{width:52px;height:58px;border-radius:6px;background:#141d33 center/cover no-repeat;flex:none;border:1px solid #26314f}
 .photo-in .th.body{background-size:contain}
@@ -903,6 +908,7 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
     </div>
     <div class="sub2">Свой фон перерыва (картинка или видео MP4/WebM до 40 МБ)</div>
     <div class="photo-in" style="margin-top:8px"><span class="th" id="thPBg"></span><input type="file" accept="image/*,video/mp4,video/webm" id="fPBg"><button class="sm" id="clrPBg">✕</button></div>
+    <label class="drop" for="fPBg" data-for="fPBg"><b>⬇ Перетащите сюда афишу, картинку или видео</b><span>или нажмите, чтобы выбрать файл</span></label>
     <div class="chks"><label class="chk"><input type="checkbox" data-cfg="pBgBlur"> Размыть фон (например, афишу турнира)</label><label class="chk"><input type="checkbox" data-cfg="pScore"> Показывать счёт</label><label class="chk"><input type="checkbox" data-cfg="pSpons"> Показывать спонсоров</label></div>
   </details>
 
@@ -944,10 +950,11 @@ body.basic #cLbl,body.basic #cClock,body.basic .clockbox .row2,body.basic label:
     <div class="photo-in" style="margin-top:8px"><span class="th" id="thLogo" style="background-size:contain;background-color:#f7f3e8"></span><input type="file" accept="image/*" id="fLogo"><button class="sm" id="clrLogo">✕</button></div>
     <div class="sub2">Логотипы турнира и организаторов — анимируются в перерыве и в шапке экранов статистики</div>
     <div class="logos" id="tlList"></div>
-    <div class="bar2"><label class="sm" style="cursor:pointer">+ Добавить логотип турнира<input type="file" accept="image/*" id="fTLogo" multiple hidden></label><span class="hint" style="margin:0">☀ — белая подложка (для логотипов на белом фоне), ☾ — тёмная</span></div>
+    <label class="drop"><input type="file" accept="image/*" id="fTLogo" multiple hidden><b>⬇ Перетащите сюда логотипы турнира</b><span>можно сразу несколько файлов (PNG, JPG, WebP, SVG) — или нажмите, чтобы выбрать</span></label>
+    <div class="hint">☀ — белая подложка (для логотипов на белом фоне), ☾ — тёмная. Подложка выбирается сама по фону картинки.</div>
     <div class="sub2">Логотипы спонсоров</div>
     <div class="logos" id="spList"></div>
-    <div class="bar2"><label class="sm" style="cursor:pointer">+ Добавить логотип<input type="file" accept="image/*" id="fSpons" multiple hidden></label></div>
+    <label class="drop"><input type="file" accept="image/*" id="fSpons" multiple hidden><b>⬇ Перетащите сюда логотипы спонсоров</b><span>можно сразу несколько — или нажмите, чтобы выбрать</span></label>
     <div class="chks">
       <label class="chk"><input type="checkbox" data-cfg="spBug"> Показывать спонсоров над плашкой счёта</label>
       <label class="chk"><input type="checkbox" data-cfg="spLight"> Светлая подложка под логотипами</label>
@@ -2387,6 +2394,28 @@ $('clrLogo').onclick=()=>{ snap(); S.cfg.logo=''; save(); renderCfg(true); };
 function tlLight(url,cb){ const im=new Image(); im.onload=()=>{ try{ const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d'); x.drawImage(im,0,0);
       const W=c.width-3, H=c.height-3, px=[[2,2],[W,2],[2,H],[W,H]].map(([u,v])=>x.getImageData(u,v,1,1).data); // четыре угла
       cb(px.filter(d=>d[3]>200&&(d[0]+d[1]+d[2])/3>190).length>=3); }catch(e){ cb(false); } }; im.onerror=()=>cb(false); im.src=url; }
+// перетаскивание файлов: в окна .drop и в любые поля .photo-in
+(function(){
+  const hasFiles=e=>[...(e.dataTransfer&&e.dataTransfer.types||[])].includes('Files');
+  const tgt=el=>el&&el.closest&&el.closest('.drop,.photo-in');
+  const inpOf=z=>z.dataset.for?document.getElementById(z.dataset.for):z.querySelector('input[type=file]');
+  let n=0;
+  addEventListener('dragenter',e=>{ if(!hasFiles(e)) return; n++; document.body.classList.add('dragf'); });
+  addEventListener('dragleave',e=>{ if(!hasFiles(e)) return; if(--n<=0){ n=0; document.body.classList.remove('dragf'); } });
+  addEventListener('dragover',e=>{ if(!hasFiles(e)) return; e.preventDefault(); // иначе браузер откроет файл вместо панели
+    const z=tgt(e.target); document.querySelectorAll('.drop.over,.photo-in.over').forEach(x=>x!==z&&x.classList.remove('over'));
+    if(z&&inpOf(z)){ z.classList.add('over'); e.dataTransfer.dropEffect='copy'; } else e.dataTransfer.dropEffect='none'; });
+  addEventListener('drop',e=>{ if(!hasFiles(e)) return; e.preventDefault(); n=0; document.body.classList.remove('dragf');
+    document.querySelectorAll('.drop.over,.photo-in.over').forEach(x=>x.classList.remove('over'));
+    const z=tgt(e.target), inp=z&&inpOf(z); if(!inp||inp.disabled) return toast('Перетащите файл в рамку с пунктиром');
+    const acc=(inp.accept||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const ok=f=>!acc.length||acc.some(a=>a.endsWith('/*')?f.type.startsWith(a.slice(0,-1)):f.type===a)||/\.(png|jpe?g|webp|gif|svg)$/i.test(f.name)&&acc.includes('image/*');
+    let fs=[...e.dataTransfer.files].filter(ok); if(!fs.length) return toast('Этот файл сюда не подходит');
+    if(!inp.multiple) fs=fs.slice(0,1);
+    const dt=new DataTransfer(); fs.forEach(f=>dt.items.add(f)); inp.files=dt.files;
+    inp.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+})();
 $('fTLogo').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; // по очереди — порядок как у выбранных файлов
   const next=()=>{ const f=fs.shift(); if(!f) return; uploadImg(f,1200,url=>tlLight(url,light=>{ S.cfg.tLogos=(S.cfg.tLogos||[]).concat({u:url,light}).slice(0,6); save(); renderCfg(true); next(); })); }; next(); };
 $('fSpons').onchange=e=>{ [...e.target.files].forEach(f=>uploadImg(f,1200,url=>{ S.cfg.sponsors=(S.cfg.sponsors||[]).concat(url); save(); renderCfg(true); })); e.target.value=''; };
