@@ -2191,6 +2191,31 @@ function fillPickers(){
   });
 }
 
+/* ---- логотипы рекламы: обрезаем пустые поля (прозрачные или однотонные), чтобы плашка подстраивалась под сам логотип ---- */
+const TRIM={};
+function trimImg(u,done){
+  const im=new Image(); im.onload=()=>{ try{
+    const k=Math.min(1,800/Math.max(im.naturalWidth,im.naturalHeight)), W=Math.max(1,Math.round(im.naturalWidth*k)), H=Math.max(1,Math.round(im.naturalHeight*k));
+    const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d'); x.drawImage(im,0,0,W,H);
+    const d=x.getImageData(0,0,W,H).data, px=(i,j)=>(j*W+i)*4;
+    const cs=[px(0,0),px(W-1,0),px(0,H-1),px(W-1,H-1)], tr=cs.filter(o=>d[o+3]<25).length>=3;
+    const bg=[0,1,2].map(q=>cs.reduce((n,o)=>n+d[o+q],0)/4);
+    const isC=o=>tr?d[o+3]>25:(d[o+3]>25&&Math.abs(d[o]-bg[0])+Math.abs(d[o+1]-bg[1])+Math.abs(d[o+2]-bg[2])>60);
+    let x0=W,y0=H,x1=-1,y1=-1;
+    for(let j=0;j<H;j++) for(let i=0;i<W;i++) if(isC(px(i,j))){ if(i<x0)x0=i; if(i>x1)x1=i; if(j<y0)y0=j; if(j>y1)y1=j; }
+    if(x1<0||((x1-x0+1)*(y1-y0+1)>W*H*.94)) return done(u);
+    const m=Math.round(Math.max(x1-x0,y1-y0)*.03); x0=Math.max(0,x0-m); y0=Math.max(0,y0-m); x1=Math.min(W-1,x1+m); y1=Math.min(H-1,y1+m);
+    const o=document.createElement('canvas'); o.width=x1-x0+1; o.height=y1-y0+1;
+    const k2=1/k; o.width=Math.round(o.width*k2); o.height=Math.round(o.height*k2); // в исходном разрешении
+    o.getContext('2d').drawImage(im,x0*k2,y0*k2,o.width,o.height,0,0,o.width,o.height);
+    done(o.toDataURL('image/png'));
+  }catch(e){ done(u); } }; im.onerror=()=>done(u); im.src=u;
+}
+function trimSp(r){ r.querySelectorAll('.spi img,.sptile img,.stsp img').forEach(im=>{
+  const u=im.dataset.o||im.getAttribute('src'); if(!u||u.startsWith('data:')) return;
+  if(TRIM[u]&&TRIM[u]!=='…'){ if(im.getAttribute('src')!==TRIM[u]){ im.dataset.o=u; im.src=TRIM[u]; } return; }
+  if(!TRIM[u]){ TRIM[u]='…'; trimImg(u,t=>{ TRIM[u]=t; }); }
+}); }
 /* ---- live tick: clocks, shot bar, sponsor rotation, warnings ---- */
 let audio=null, lastAlert=null, lastUp=null, tmAsk=false;
 const SND_KEY='tablo.snd';
@@ -2220,7 +2245,7 @@ function tick0(only){
   spkTick(sh);
   if(isSnd()){ $('spShot').textContent=tOn()&&winner()<0?sh.txt:'—'; $('spMt').textContent=mt; $('spML').textContent=tmOn()?'до конца матча':'время матча'; }
   const spN=(S.cfg.sponsors||[]).length, spI=spN?Math.floor(Date.now()/(Math.max(3,S.cfg.spInt)*1000))%spN:-1;
-  for(const r of roots){ if(!r) continue;
+  for(const r of roots){ if(!r) continue; trimSp(r);
     r.querySelectorAll('[data-mc]').forEach(e=>{ e.textContent=mt; e.classList.toggle('tup',up&&winner()<0); });
     r.querySelectorAll('[data-fc]').forEach(e=>e.textContent=ft);
     r.querySelectorAll('[data-shotm]').forEach(e=>{
@@ -2238,7 +2263,7 @@ function tick0(only){
     const slI=slideCur(); r.querySelectorAll('[data-sl]').forEach(e=>{ const on=e.dataset.sl===slI; if(e.classList.contains('cur')!==on) e.classList.toggle('cur',on); });
     // ширина вкладки спонсора под пропорции текущего логотипа
     r.querySelectorAll('[data-k="sptab"]').forEach(tab=>{ const im=tab.querySelector('.spi.cur img');
-      if(im&&im.naturalWidth&&im.naturalHeight){ const ar=im.naturalWidth/im.naturalHeight, w=Math.round(Math.min(520,Math.max(170,50*ar+44))); if(tab._w!==w){ tab._w=w; tab.style.setProperty('--spw',w+'px'); } } });
+      if(im&&im.naturalWidth&&im.naturalHeight){ const ar=im.naturalWidth/im.naturalHeight, w=Math.round(Math.min(560,Math.max(110,60*ar+44))); /* плашка по размеру логотипа */ if(tab._w!==w){ tab._w=w; tab.style.setProperty('--spw',w+'px'); } } });
     const pl=pLeft();
     r.querySelectorAll('[data-pc]').forEach(e=>e.textContent=pl>0?fmt(pl+999):'');
     r.querySelectorAll('[data-pst]').forEach(e=>e.textContent=pl>0?(S.cfg.pSub||''):(S.cfg.pEnd||''));
