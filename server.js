@@ -469,8 +469,8 @@ function csvEscape(v) { v = String(v == null ? '' : v); return /[",;\n]/.test(v)
 const normName = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 const num = (v) => (v === '' || v == null || isNaN(+v) ? null : +v);
 function cleanBracket(b) {
-  const rounds = (Array.isArray(b && b.rounds) ? b.rounds : []).slice(0, 24).map(r => ({
-    name: clean(r && r.name, 40),
+  const rounds = (Array.isArray(b && b.rounds) ? b.rounds : []).slice(0, 24).map(r => { const to = raceTo(r && r.to); return {
+    name: clean(r && r.name, 40), to,
     side: ['upper', 'lower'].includes(r && r.side) ? r.side : '',
     matches: (Array.isArray(r && r.matches) ? r.matches : []).slice(0, 256).map(m => ({
       no: num(m && m.no), a: clean(m && m.a, 60), b: clean(m && m.b, 60),
@@ -480,9 +480,10 @@ function cleanBracket(b) {
       xa: !!(m && m.xa), xb: !!(m && m.xb),
       seedA: num(m && m.seedA), seedB: num(m && m.seedB),                       // «X» — пустое место (проход без игры)
       wTo: num(m && m.wTo), lTo: num(m && m.lTo),                 // куда идут победитель и проигравший (номер матча)
-      table: clean(m && m.table, 30), time: clean(m && m.time, 30)
+      table: clean(m && m.table, 30), time: clean(m && m.time, 30),
+      fin: m && m.fin != null ? !!m.fin : null, to                 // fin: матч завершён (true/false, null — неизвестно); to — до скольки побед
     }))
-  }));
+  }; });
   const out = { title: clean(b && b.title, 120), rounds, updated: Date.now() };
   const src = b && b.src; const su = src && b4yUrl(src.url);
   if (su) out.src = { url: su, auto: !!src.auto, at: num(src.at) || 0 };
@@ -504,9 +505,11 @@ function parseB4Y(html) {
   html.split('new-tournament-grid__round-wrapper').slice(1).forEach((ch) => {
     const h = /<h2 class="title">([\s\S]*?)<\/h2>/.exec(ch);
     const name = unHtml(h && h[1].replace(/<span class="bestof">[\s\S]*?<\/span>/, ''));
+    const bo = /<span class="bestof">\s*BO\s*(\d+)/i.exec(ch); const to = boTo(bo ? +bo[1] : 0);
     const byS = {};
     ch.split(/<li id="/).slice(1).forEach((li) => {
       const at = (k) => { const r = new RegExp(k + '="([^"]*)"').exec(li); return r ? r[1] : ''; };
+      const cl = /^\d+"\s*class="([^"]*)"/.exec(li), stt = cl ? cl[1] : '';
       const id = at('data-match-id'), side = at('data-grid-side') === 'lower' ? 'lower' : 'upper';
       const noM = /match-item__number">\s*#(\d+)/.exec(li); const no = noM ? +noM[1] : null;
       if (id && no != null) idNo[id] = no;
@@ -525,9 +528,9 @@ function parseB4Y(html) {
       const table = unHtml(tb && tb[1]);
       (byS[side] = byS[side] || []).push({ no, a: A.name || '', b: B.name || '', ca: A.cc || '', cb: B.cc || '', sa: A.s ?? null, sb: B.s ?? null,
         ta: A.t || '', tb: B.t || '', xa: !!A.x, xb: !!B.x, seedA: A.seed ?? null, seedB: B.seed ?? null,
-        _w: at('data-winner'), _l: at('data-loser'), table: /^стол\s*-?$/i.test(table) ? '' : table, time: unHtml(dt && dt[1]) });
+        fin: /finished|canceled/.test(stt), _w: at('data-winner'), _l: at('data-loser'), table: /^стол\s*-?$/i.test(table) ? '' : table, time: unHtml(dt && dt[1]) });
     });
-    for (const side of Object.keys(byS)) groups.push({ name, side, matches: byS[side] });
+    for (const side of Object.keys(byS)) groups.push({ name, side, to, matches: byS[side] });
   });
   const hasLower = groups.some((g) => g.side === 'lower');
   groups.forEach((g) => {
@@ -545,8 +548,11 @@ function keepLocal(nb, old) {
   if (!old || !old.rounds) return nb;
   const res = {}; old.rounds.forEach((r) => r.matches.forEach((m) => { if (m.sa != null || m.sb != null) res[normName(m.a) + '|' + normName(m.b)] = m; }));
   nb.rounds.forEach((r) => r.matches.forEach((m) => {
-    if (m.sa != null || m.sb != null || m.ta || m.tb || !m.a || !m.b) return;
-    const o = res[normName(m.a) + '|' + normName(m.b)]; if (o) { m.sa = o.sa; m.sb = o.sb; }
+    if (m.fin === true || m.ta || m.tb || !m.a || !m.b) return;
+    const o0 = res[normName(m.a) + '|' + normName(m.b)];
+    if (o0 && o0.fin === true) { m.sa = o0.sa; m.sb = o0.sb; m.fin = true; return; } // матч сохранён с пульта, а bill4you ещё не обновился
+    if (m.sa != null || m.sb != null) return;
+    const o = res[normName(m.a) + '|' + normName(m.b)]; if (o) { m.sa = o.sa; m.sb = o.sb; m.fin = o.fin; }
   }));
   return nb;
 }
@@ -569,14 +575,20 @@ function b4ySoon(club) { // автообновление: не чаще раза
     .finally(() => b4yBusy.delete(club));
 }
 // индекс победителя: 0 — первый игрок, 1 — второй, null — ещё не определён
+// «до скольки побед»: 1..99
+const raceTo = (v) => { const n = num(v); return n != null && n >= 1 && n <= 99 ? Math.round(n) : null; };
+const boTo = (n) => (n >= 3 ? Math.ceil(n / 2) : null);     // BO13 → до 7 побед (BO1 обычно значит «не указано»)
 function mWinIdx(m) {
   if (m.xa && m.b && !m.xb) return 1;
   if (m.xb && m.a && !m.xa) return 0;
   if (!m.a || !m.b) return null;
   if (/тп/i.test(m.ta) && !/тп/i.test(m.tb)) return 1;
   if (/тп/i.test(m.tb) && !/тп/i.test(m.ta)) return 0;
-  if (m.sa != null && m.sb != null && m.sa !== m.sb) return m.sa > m.sb ? 0 : 1;
-  return null;
+  if (m.sa == null || m.sb == null || m.sa === m.sb) return null;
+  // матч ещё идёт — того, кто просто ведёт по партиям, дальше не продвигаем
+  if (m.fin === false) return null;                                   // bill4you: матч ещё не завершён
+  if (m.fin !== true && m.to && Math.max(m.sa, m.sb) < m.to) return null; // без статуса: ждём «до N побед»
+  return m.sa > m.sb ? 0 : 1;
 }
 const mWinner = (m) => { const i = mWinIdx(m); return i == null ? null : (i ? m.b : m.a); };
 function placeIn(t, name, pref) {
@@ -607,8 +619,8 @@ function bracketResult(mt) {
   for (const r of br.rounds) for (const m of r.matches) {
     if (m.sa != null || m.sb != null || m.ta || m.tb) continue;
     const a = normName(m.a), b = normName(m.b);
-    if (a === p && b === q) { m.sa = mt.players[0].frames; m.sb = mt.players[1].frames; }
-    else if (a === q && b === p) { m.sa = mt.players[1].frames; m.sb = mt.players[0].frames; }
+    if (a === p && b === q) { m.sa = mt.players[0].frames; m.sb = mt.players[1].frames; m.fin = true; }
+    else if (a === q && b === p) { m.sa = mt.players[1].frames; m.sb = mt.players[0].frames; m.fin = true; }
     else continue;
     br.updated = Date.now(); set(K(club, 'bracket'), propagate(br)); return;
   }

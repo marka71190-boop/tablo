@@ -26,6 +26,7 @@ h1{display:flex;align-items:center;gap:14px}.bbl{height:40px;width:auto;display:
 .btn{border:0;border-radius:10px;padding:11px 16px;font-weight:600;font-size:15px;color:#fff;background:#e4002b;text-decoration:none;display:inline-flex;align-items:center;gap:6px;justify-content:center}
 .btn.g{background:#11793f}.btn.s{background:#141d33;border:1px solid #26314f;color:#e9edf5}.btn.d{background:#3a0b16;border:1px solid #8a1426;color:#ffb3bd}
 .btn.sm{padding:8px 12px;font-size:14px}
+.rto{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font:500 14px 'Roboto Condensed',sans-serif;letter-spacing:0;text-transform:none}.rto .in{width:64px;padding:6px 8px}
 .chkl{display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}.mono{font-family:ui-monospace,monospace;font-size:.92em;word-break:break-all}
 .tname{font:600 22px Oswald;text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
 .live{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;background:#070b16;border-radius:10px;padding:12px;margin:10px 0}
@@ -517,7 +518,11 @@ function xlsxLib(){
 }
 function winIdx(m){ if(m.xa&&m.b&&!m.xb) return 1; if(m.xb&&m.a&&!m.xa) return 0; if(!m.a||!m.b) return null;
   if(/тп/i.test(m.ta||'')&&!/тп/i.test(m.tb||'')) return 1; if(/тп/i.test(m.tb||'')&&!/тп/i.test(m.ta||'')) return 0;
-  return m.sa!=null&&m.sb!=null&&m.sa!==m.sb?(m.sa>m.sb?0:1):null; }
+  if(m.sa==null||m.sb==null||m.sa===m.sb) return null;
+  // матч ещё идёт: не продвигаем того, кто просто ведёт. «до N побед» — из BO (BO13 → до 7)
+  if(m.fin===false) return null; /* bill4you: матч ещё не завершён */
+  if(m.fin!==true&&m.to&&Math.max(m.sa,m.sb)<m.to) return null;
+  return m.sa>m.sb?0:1; }
 const RN=n=>n===1?'Финал':n===2?'Полуфинал':n===4?'Четвертьфинал':`1/${n} финала`;
 function autoRounds(rounds){
   while(rounds.length&&rounds[rounds.length-1].matches.length>1){
@@ -609,16 +614,17 @@ function renderBr(){
   b4yRender(); const box=$('brEdit');
   if(!BRK||!BRK.rounds||!BRK.rounds.length){ box.innerHTML='<div class="empty">Сетка не загружена. Скачайте шаблон, заполните игроков первого раунда и загрузите файл.</div>'; return; }
   box.innerHTML=`<div class="row" style="margin-bottom:10px"><input class="in" id="brTitle" placeholder="Название турнира" value="${esc(BRK.title||'')}" style="flex:1"><button class="btn g" id="brSave">Сохранить сетку</button></div>`+
-    BRK.rounds.map((r,ri)=>`<div class="brr"><h4>Раунд <input class="in" data-rn="${ri}" value="${esc(r.name)}">${r.side==='lower'?'<span class="muted">нижняя сетка</span>':r.side==='upper'?'<span class="muted">верхняя сетка</span>':''}</h4>${r.matches.map((m,k)=>{const wi=winIdx(m), wa=wi===0, wb=wi===1;
+    BRK.rounds.map((r,ri)=>`<div class="brr"><h4>Раунд <input class="in" data-rn="${ri}" value="${esc(r.name)}"><span class="muted rto">до <input class="in" data-rto="${ri}" type="number" min="1" max="99" value="${r.to??''}" placeholder="—" title="До скольки побед играют: BO13 = до 7"> побед</span>${r.side==='lower'?'<span class="muted">нижняя сетка</span>':r.side==='upper'?'<span class="muted">верхняя сетка</span>':''}</h4>${r.matches.map((m,k)=>{const wi=winIdx(m), wa=wi===0, wb=wi===1;
       return `<div class="brm" data-m="${ri}:${k}"><input class="in ${wa?'w':''}" data-f="a" value="${esc(m.a)}" placeholder="${m.no!=null?'#'+m.no+' ':''}${m.xa?'— пусто —':m.seedA?'посев '+m.seedA:'Игрок 1'}"><input class="in" data-f="sa" value="${m.sa??m.ta??''}"><input class="in" data-f="sb" value="${m.sb??m.tb??''}"><input class="in ${wb?'w':''}" data-f="b" value="${esc(m.b)}" placeholder="${m.xb?'— пусто —':m.seedB?'посев '+m.seedB:'Игрок 2'}"><input class="in opt" data-f="table" value="${esc(m.table)}" placeholder="Стол"><input class="in opt" data-f="time" value="${esc(m.time)}" placeholder="Время"></div>`}).join('')}</div>`).join('');
   $('brSave').onclick=saveBr;
 }
 function collectBr(){
-  const b={title:$('brTitle').value,src:BRK.src,rounds:BRK.rounds.map(r=>({name:r.name,side:r.side,matches:r.matches.map(m=>({...m}))}))};
+  const b={title:$('brTitle').value,src:BRK.src,rounds:BRK.rounds.map(r=>({name:r.name,side:r.side,to:r.to,matches:r.matches.map(m=>({...m}))}))};
   document.querySelectorAll('[data-rn]').forEach(el=>b.rounds[+el.dataset.rn].name=el.value);
+  document.querySelectorAll('[data-rto]').forEach(el=>b.rounds[+el.dataset.rto].to=el.value===''?null:+el.value);
   document.querySelectorAll('.brm').forEach(row=>{ const [ri,k]=row.dataset.m.split(':').map(Number), m=b.rounds[ri].matches[k];
     row.querySelectorAll('[data-f]').forEach(el=>{ const f=el.dataset.f, v=el.value.trim();
-      if(f==='sa'||f==='sb'){ const t=f==='sa'?'ta':'tb'; if(/тп/i.test(v)){ m[f]=null; m[t]='ТП'; } else { m[f]=v===''||isNaN(+v)?null:+v; m[t]=''; } }
+      if(f==='sa'||f==='sb'){ const t=f==='sa'?'ta':'tb'; if(v!==String(m[f]??m[t]??'')) m.fin=null; /* счёт поправили вручную — решает «до N побед» */ if(/тп/i.test(v)){ m[f]=null; m[t]='ТП'; } else { m[f]=v===''||isNaN(+v)?null:+v; m[t]=''; } }
       else m[f]=el.value; }); });
   return b;
 }
