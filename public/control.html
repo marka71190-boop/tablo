@@ -1662,7 +1662,11 @@ function loadBracket(){
 }
 function bWin(m){ if(m.xa&&m.b&&!m.xb) return 1; if(m.xb&&m.a&&!m.xa) return 0; if(!m.a||!m.b) return null;
   if(/тп/i.test(m.ta||'')&&!/тп/i.test(m.tb||'')) return 1; if(/тп/i.test(m.tb||'')&&!/тп/i.test(m.ta||'')) return 0;
-  return m.sa!=null&&m.sb!=null&&m.sa!==m.sb?(m.sa>m.sb?0:1):null; }
+  if(m.sa==null||m.sb==null||m.sa===m.sb) return null;
+  // матч ещё идёт: не продвигаем того, кто просто ведёт. «до N побед» — из BO (BO13 → до 7)
+  if(m.fin===false) return null; /* bill4you: матч ещё не завершён */
+  if(m.fin!==true&&m.to&&Math.max(m.sa,m.sb)<m.to) return null;
+  return m.sa>m.sb?0:1; }
 const BR_PER=16;
 // какие раунды и какую часть сетки показывать (большие сетки — по 16 матчей первого столбца)
 function brView(){
@@ -1683,7 +1687,7 @@ function bracketHTML(){
   const n0=Math.max(1,R[0].matches.length), bh=Math.max(40,Math.min(100,areaH/n0*.8)), bf=Math.max(14,Math.min(26,bh*.34));
   const live=[normN(teamName(S.players[0],true)),normN(teamName(S.players[1],true))];
   const pos=R.map((r,j)=>{ const sl=areaH/Math.max(1,r.matches.length); return r.matches.map((m,k)=>({x:20+j*colW+(colW-bw)/2,y:top+sl*(k+.5)})); });
-  const rname=r=>(r.name||'Раунд').replace(/^раунд\s*-\s*/i,'')+(r.side==='lower'?' · нижняя':'');
+  const rname=r=>(r.name||'Раунд').replace(/^раунд\s*-\s*/i,'')+(r.side==='lower'?' · нижняя':'')+(r.to?` · до ${r.to}`:'');
   let lines='', html=R.map((r,j)=>`<div class="rnd fitt" style="left:${(20+j*colW).toFixed(1)}px;width:${colW.toFixed(1)}px">${esc(rname(r))}</div>`).join('');
   if(V.pages>1) html+=`<div class="rnd" style="right:24px;top:-60px;color:var(--gt);font-size:20px">часть ${V.p+1} из ${V.pages}</div>`;
   R.forEach((r,j)=>{ const nx=R[j+1], link=nx&&nx.side===r.side?(nx.matches.length*2===r.matches.length?'half':nx.matches.length===r.matches.length?'same':''):'';
